@@ -1,0 +1,514 @@
+import React, { useState } from 'react';
+import { LogoSVG, ThemeIconButton, StatusBadge } from './SharedUI';
+import { api } from '../api/client';
+import {
+  computeDocumentTotals,
+  getInvoicePaymentSummary,
+  getCustomerStats,
+  formatINR,
+  IMG
+} from '../utils/calculations';
+
+// ===========================================================================
+// SCREEN 14: ADMIN LOGIN (GATED BEHIND SPRING BOOT AUTH API)
+// ===========================================================================
+export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess, onNavigate, showToast }) {
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPwd, setShowPwd] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errMsg, setErrMsg] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrMsg('');
+    setLoading(true);
+    try {
+      const res = await api.login(identifier, password);
+      showToast('Admin authenticated with Spring Boot backend!', 'success');
+      await onLoginSuccess(res.token);
+    } catch (err) {
+      const msg = err.message || 'Invalid Mobile No / Email or Password. Only authorized Admin can sign in.';
+      setErrMsg(msg);
+      showToast('Invalid Admin credentials.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <section className="section" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--navy-900)' }}>
+      <div className="card" style={{ width: '100%', maxWidth: 460 }}>
+        <div className="card-body" style={{ padding: 32 }}>
+          <div className="flex-between mb-16">
+            <div className="flex-gap">
+              <LogoSVG light={false} />
+              <div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{settings.companyName}</div>
+                <div className="text-xs text-muted">Authorized Admin Portal</div>
+              </div>
+            </div>
+            <ThemeIconButton theme={theme} onToggle={onToggleTheme} />
+          </div>
+
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: 6 }}>Admin Sign In</h1>
+          <p className="text-sm text-muted mb-20">Only the authorized Admin can sign in using their registered Mobile Number or Email and Password.</p>
+
+          {errMsg && (
+            <div className="demo-banner mb-16" style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', borderLeftColor: 'var(--danger)', color: 'var(--danger)' }}>
+              {errMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div className="form-group mb-12">
+              <label className="form-label">Admin Mobile No or Email <span className="req">*</span></label>
+              <input
+                className="form-control"
+                required
+                autoComplete="username"
+                placeholder="Enter registered Mobile No or Email"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+              />
+            </div>
+            <div className="form-group mb-16">
+              <label className="form-label">Password <span className="req">*</span></label>
+              <div className="flex-gap">
+                <input
+                  type={showPwd ? 'text' : 'password'}
+                  className="form-control"
+                  style={{ flex: 1 }}
+                  required
+                  autoComplete="current-password"
+                  placeholder="Enter Admin password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+                <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowPwd((v) => !v)}>
+                  {showPwd ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+            <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+              {loading ? 'Signing In...' : 'Sign In to Admin Portal'}
+            </button>
+          </form>
+
+          <button className="btn btn-outline btn-sm mt-16" style={{ width: '100%' }} onClick={() => onNavigate('home')}>
+            &larr; Back to Public Website
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ===========================================================================
+// ADMIN SHELL (SIDEBAR + STICKY TOPBAR)
+// ===========================================================================
+const ADMIN_NAV_ITEMS = [
+  { id: 'admin-dashboard', label: 'Dashboard' },
+  { id: 'admin-glass-calculator', label: 'Glass Calculator' },
+  { id: 'admin-aluminium-calculator', label: 'Aluminium Calculator' },
+  { id: 'admin-quotation-edit', label: 'Quotation Generator' },
+  { id: 'admin-quotations', label: 'Quotations' },
+  { id: 'admin-invoices', label: 'Invoices' },
+  { id: 'admin-payments', label: 'Payments' },
+  { id: 'admin-customers', label: 'Customer Management' },
+  { id: 'admin-products', label: 'Product Management' },
+  { id: 'admin-projects', label: 'Project Portfolio' },
+  { id: 'admin-pricing', label: 'Pricing Management' },
+  { id: 'admin-categories', label: 'Category Management' },
+  { id: 'admin-settings', label: 'Settings' },
+  { id: 'admin-guide', label: 'Step-by-Step Guide' }
+];
+
+export function AdminShell({
+  activeRoute,
+  pageTitle,
+  settings,
+  theme,
+  onToggleTheme,
+  onNavigate,
+  onGoBack,
+  onLogout,
+  onResetQuotationDraft,
+  children
+}) {
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  return (
+    <div className="admin-shell">
+      <div className={`admin-sidebar-backdrop no-print ${sidebarOpen ? 'open' : ''}`} onClick={() => setSidebarOpen(false)} />
+      <aside className={`admin-sidebar no-print ${sidebarOpen ? 'open' : ''}`}>
+        <div className="admin-sidebar-brand">
+          <div className="flex-gap" style={{ cursor: 'pointer' }} onClick={() => onNavigate('home')}>
+            <LogoSVG light />
+            <div>
+              <div style={{ fontWeight: 800, color: '#fff', fontSize: '0.98rem' }}>{settings.companyName}</div>
+              <div className="text-xs" style={{ color: '#93C5FD' }}>Admin &amp; CRM Portal</div>
+            </div>
+          </div>
+        </div>
+        <nav className="admin-nav-list">
+          {ADMIN_NAV_ITEMS.map((item) => {
+            const isActive = activeRoute === item.id ||
+              (item.id === 'admin-customers' && (activeRoute === 'admin-customer' || activeRoute === 'admin-customer-new')) ||
+              (item.id === 'admin-products' && activeRoute === 'admin-product-form') ||
+              (item.id === 'admin-projects' && activeRoute === 'admin-project-form');
+            return (
+              <button
+                key={item.id}
+                className={`admin-nav-item ${isActive ? 'active' : ''}`}
+                onClick={() => { setSidebarOpen(false); onNavigate(item.id); }}
+              >
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+          <div style={{ borderTop: '1px solid rgba(255,255,255,0.1)', margin: '10px 0' }} />
+          <button className="admin-nav-item" onClick={() => onNavigate('home')}><span>&larr; View Public Website</span></button>
+          <button className="admin-nav-item" onClick={onLogout}><span>Logout</span></button>
+        </nav>
+      </aside>
+
+      <div className="admin-main">
+        <header className="admin-topbar no-print">
+          <div className="admin-topbar-main">
+            <div className="flex-gap">
+              <button className="btn btn-outline btn-sm admin-mobile-toggle" onClick={() => setSidebarOpen((v) => !v)}>Menu</button>
+              <button className="btn btn-outline btn-sm" onClick={() => onGoBack(activeRoute === 'admin-dashboard' ? 'home' : 'admin-dashboard')}>
+                &larr; Back
+              </button>
+              <div style={{ minWidth: 0 }}>
+                <div className="admin-topbar-title">{pageTitle}</div>
+                <div className="text-xs text-muted">Role: <strong>Business Owner (Admin)</strong></div>
+              </div>
+            </div>
+            <div className="admin-mobile-theme">
+              <ThemeIconButton theme={theme} onToggle={onToggleTheme} />
+            </div>
+          </div>
+
+          <div className="admin-topbar-actions">
+            <span className="admin-desktop-theme"><ThemeIconButton theme={theme} onToggle={onToggleTheme} /></span>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('home')}>Public Site</button>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-customer-new')}>+ New Customer</button>
+            <button className="btn btn-primary btn-sm" onClick={() => { onResetQuotationDraft(); onNavigate('admin-quotation-edit'); }}>
+              + New Quotation
+            </button>
+          </div>
+        </header>
+
+        <main className="admin-content admin-page-enter" key={activeRoute}>
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+// ===========================================================================
+// SCREEN 15: ADMIN DASHBOARD OVERVIEW
+// ===========================================================================
+export function AdminDashboardOverview({ state, onNavigate }) {
+  const invoices = state.invoices || [];
+  const quotations = state.quotations || [];
+  const customers = state.customers || [];
+  const products = state.products || [];
+  const projects = state.projects || [];
+  const payments = state.payments || [];
+
+  const totalOutstanding = invoices.reduce((sum, inv) => sum + getInvoicePaymentSummary(payments, inv).balance, 0);
+  const completedProjects = projects.filter((p) => p.status === 'Completed').length;
+  const pendingProjects = projects.filter((p) => p.status !== 'Completed').length;
+
+  const qByStatus = ['Draft', 'Sent', 'Accepted', 'Converted to Invoice'].map((st) => ({
+    label: st,
+    count: quotations.filter((q) => q.status === st).length
+  }));
+
+  const currentInvoiceSum = invoices.reduce((s, inv) => s + computeDocumentTotals(inv).grandTotal, 0);
+  const monthlySales = [
+    { month: 'Jul', amount: 42000 },
+    { month: 'Aug', amount: 68500 },
+    { month: 'Sep', amount: 54000 },
+    { month: 'Oct', amount: 81200 },
+    { month: 'Nov', amount: 74000 },
+    { month: 'Dec', amount: Math.max(48000, Math.round(currentInvoiceSum)) }
+  ];
+  const maxSale = Math.max(...monthlySales.map((m) => m.amount), 1);
+
+  return (
+    <>
+      <div className="grid-4 mb-24">
+        <div className="stat-card"><div className="stat-label">Total Products</div><div className="stat-value tabular-nums">{products.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Total Quotations</div><div className="stat-value tabular-nums">{quotations.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Total Invoices</div><div className="stat-value tabular-nums">{invoices.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Registered Customers</div><div className="stat-value tabular-nums">{customers.length}</div></div>
+        <div className="stat-card"><div className="stat-label">Completed Projects</div><div className="stat-value tabular-nums" style={{ color: 'var(--success)' }}>{completedProjects}</div></div>
+        <div className="stat-card"><div className="stat-label">Pending Projects</div><div className="stat-value tabular-nums" style={{ color: 'var(--warning)' }}>{pendingProjects}</div></div>
+        <div className="stat-card" style={{ gridColumn: 'span 2' }}>
+          <div className="stat-label">Total Outstanding Payments</div>
+          <div className="stat-value tabular-nums" style={{ color: 'var(--danger)' }}>{formatINR(totalOutstanding)}</div>
+        </div>
+      </div>
+
+      <div className="grid-2 mb-24">
+        <div className="card">
+          <div className="card-header">
+            <h2 className="card-title">Sales Overview (Illustrative Monthly Billing)</h2>
+            <span className="badge badge-silver">INR</span>
+          </div>
+          <div className="card-body">
+            <svg viewBox="0 0 460 190" style={{ width: '100%', height: 190 }}>
+              <line x1="25" y1="150" x2="445" y2="150" className="chart-grid-line" strokeWidth="1" />
+              {monthlySales.map((m, idx) => {
+                const barH = Math.round((m.amount / maxSale) * 105);
+                const x = 42 + idx * 66;
+                const y = 150 - barH;
+                return (
+                  <g key={m.month}>
+                    <rect
+                      className={`chart-bar-rect ${idx === 5 ? 'chart-bar-curr' : 'chart-bar-prev'}`}
+                      x={x} y={y} width={36} height={barH} rx={4}
+                      style={{ animationDelay: `${0.12 + idx * 0.1}s` }}
+                    />
+                    <text className="chart-bar-val" x={x + 18} y={y - 6} fontSize="9.5" fontWeight="700" textAnchor="middle" style={{ animationDelay: `${0.38 + idx * 0.1}s` }}>
+                      ₹{Math.round(m.amount / 1000)}k
+                    </text>
+                    <text className="chart-axis-label" x={x + 18} y="168" fontSize="11" textAnchor="middle">{m.month}</text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header"><h2 className="card-title">Quotation &amp; Customer Statistics</h2></div>
+          <div className="card-body">
+            <div className="text-xs fw-700 text-muted mb-8">QUOTATION PIPELINE</div>
+            {qByStatus.map((s) => (
+              <div key={s.label} className="flex-between mb-8">
+                <span className="text-sm">{s.label}</span>
+                <span className="badge badge-navy tabular-nums">{s.count}</span>
+              </div>
+            ))}
+            <div style={{ borderTop: '1px solid var(--silver-200)', margin: '14px 0', paddingTop: 12 }}>
+              <div className="text-xs fw-700 text-muted mb-8">TOP CUSTOMERS BY VALUE</div>
+              {customers.slice(0, 3).map((c) => {
+                const st = getCustomerStats(state, c.id);
+                return (
+                  <div key={c.id} className="flex-between mb-8" style={{ cursor: 'pointer' }} onClick={() => onNavigate('admin-customer', { id: c.id })}>
+                    <span className="text-sm fw-600">{c.name}</span>
+                    <span className="text-sm fw-700 tabular-nums">{formatINR(st.totalBusinessValue)}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2 mb-24">
+        <div className="card">
+          <div className="card-header">
+            <h2 className="card-title">Recent Quotations</h2>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-quotations')}>View All</button>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Quote #</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead>
+              <tbody>
+                {quotations.slice(0, 4).map((q) => {
+                  const cust = customers.find((c) => c.id === q.customerId);
+                  return (
+                    <tr key={q.id}>
+                      <td><strong>{q.quotationNumber}</strong><div className="text-xs text-muted">{q.date}</div></td>
+                      <td>{cust ? cust.name : '—'}</td>
+                      <td className="tabular-nums">{formatINR(computeDocumentTotals(q).grandTotal)}</td>
+                      <td><StatusBadge status={q.status} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h2 className="card-title">Recent Invoices &amp; Payments</h2>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-invoices')}>View All</button>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>Invoice #</th><th>Customer</th><th>Total</th><th>Payment</th></tr></thead>
+              <tbody>
+                {invoices.slice(0, 4).map((inv) => {
+                  const cust = customers.find((c) => c.id === inv.customerId);
+                  const ps = getInvoicePaymentSummary(payments, inv);
+                  return (
+                    <tr key={inv.id} style={{ cursor: 'pointer' }} onClick={() => onNavigate('invoice-preview', { id: inv.id })}>
+                      <td><strong>{inv.invoiceNumber}</strong><div className="text-xs text-muted">{inv.date}</div></td>
+                      <td>{cust ? cust.name : '—'}</td>
+                      <td className="tabular-nums">{formatINR(ps.grandTotal)}</td>
+                      <td><StatusBadge status={ps.status} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid-2">
+        <div className="card">
+          <div className="card-header">
+            <h2 className="card-title">Recently Registered Customers</h2>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-customers')}>Manage CRM</button>
+          </div>
+          <div className="table-wrap">
+            <table className="data-table">
+              <thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>Joined</th></tr></thead>
+              <tbody>
+                {customers.slice(0, 4).map((c) => (
+                  <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => onNavigate('admin-customer', { id: c.id })}>
+                    <td className="mono-code text-xs">{c.id}</td>
+                    <td><strong>{c.name}</strong><div className="text-xs text-muted">{c.mobile}</div></td>
+                    <td><span className="badge badge-silver">{c.type}</span></td>
+                    <td className="text-xs">{c.registrationDate}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <h2 className="card-title">Recent Payments &amp; Projects</h2>
+            <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-payments')}>Payments</button>
+          </div>
+          <div className="card-body">
+            {payments.slice(0, 3).map((p) => {
+              const c = customers.find((x) => x.id === p.customerId);
+              return (
+                <div key={p.id} className="flex-between mb-12" style={{ paddingBottom: 10, borderBottom: '1px solid var(--silver-200)' }}>
+                  <div>
+                    <div className="fw-600 text-sm">{c ? c.name : '—'} • {p.method}</div>
+                    <div className="text-xs text-muted">{p.invoiceId} • {p.date}</div>
+                  </div>
+                  <strong style={{ color: 'var(--success)' }} className="tabular-nums">+ {formatINR(p.amount)}</strong>
+                </div>
+              );
+            })}
+            <div className="text-xs fw-700 text-muted mb-8 mt-12">RECENT PORTFOLIO PROJECTS</div>
+            {projects.slice(0, 2).map((prj) => (
+              <div key={prj.id} className="flex-between mb-8">
+                <span className="text-sm">{prj.name}</span>
+                <StatusBadge status={prj.status} />
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ===========================================================================
+// ADMIN STEP-BY-STEP GUIDE PAGE
+// ===========================================================================
+export function AdminGuidePage({ onNavigate, onOpenWorkflowModal }) {
+  return (
+    <>
+      <div className="card mb-24">
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Step-by-Step Guide: How Your Full-Stack Portal Works</h2>
+            <div className="text-xs text-muted">Complete walkthrough connected to Java 17 Spring Boot + MongoDB Atlas</div>
+          </div>
+          <button className="btn btn-primary btn-sm" onClick={onOpenWorkflowModal}>View Visual Flowchart</button>
+        </div>
+        <div className="card-body">
+          <div className="workflow-guide-grid">
+            <div className="workflow-step-card">
+              <div>
+                <span className="badge badge-navy mb-8">Step 1 • Estimate</span>
+                <h3 className="card-title mb-8">Glass or Aluminium Calculator</h3>
+                <p className="text-xs text-secondary">Pick product &amp; thickness, enter dimensions (Feet/Inches/mm) and qty, then click Generate Quotation to transfer items into the Quotation Builder.</p>
+              </div>
+              <div className="flex-gap mt-8">
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-glass-calculator')}>Glass Calc</button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-aluminium-calculator')}>Alu Calc</button>
+              </div>
+            </div>
+            <div className="workflow-step-card">
+              <div>
+                <span className="badge badge-navy mb-8">Step 2 • Build &amp; Save</span>
+                <h3 className="card-title mb-8">Quotation Generator &rarr; MongoDB</h3>
+                <p className="text-xs text-secondary">Select or register a customer, edit Labour/Installation/Transport/GST, and click Save Quotation. Quotations persist in MongoDB and link to Customer CRM.</p>
+              </div>
+              <div className="flex-gap mt-8">
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-quotation-edit')}>Open Builder</button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-quotations')}>Quotations</button>
+              </div>
+            </div>
+            <div className="workflow-step-card">
+              <div>
+                <span className="badge badge-success mb-8">Step 3 • Invoice &amp; Pay</span>
+                <h3 className="card-title mb-8">Convert to Invoice &rarr; Payments</h3>
+                <p className="text-xs text-secondary">Click Convert to Invoice to generate an A4 Tax Invoice, print/download PDF, share on WhatsApp, and record Cash/UPI/Bank payments.</p>
+              </div>
+              <div className="flex-gap mt-8">
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-invoices')}>Invoices</button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-payments')}>Payments</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card mb-24">
+        <div className="card-header"><h2 className="card-title">Public Website &amp; Portfolio Guide</h2></div>
+        <div className="card-body">
+          <div className="grid-2" style={{ gap: 16 }}>
+            <div className="workflow-step-card">
+              <div>
+                <span className="badge badge-navy mb-8">Catalogue</span>
+                <h3 className="card-title mb-8">Product Management &amp; Pricing</h3>
+                <p className="text-xs text-secondary">Active products added in Product Management appear immediately on the public Products page via Spring Boot API.</p>
+              </div>
+              <div className="flex-gap mt-8">
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-products')}>Products</button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-pricing')}>Pricing</button>
+              </div>
+            </div>
+            <div className="workflow-step-card">
+              <div>
+                <span className="badge badge-success mb-8">Privacy Guard</span>
+                <h3 className="card-title mb-8">Portfolio Projects</h3>
+                <p className="text-xs text-secondary">Only Published projects appear publicly, and Spring Boot strips customerId from public project responses to protect client privacy.</p>
+              </div>
+              <div className="flex-gap mt-8">
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-projects')}>Projects</button>
+                <button className="btn btn-outline btn-sm" onClick={() => onNavigate('projects')}>Public Gallery</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header"><h2 className="card-title">Visual Workflow Flowchart</h2></div>
+        <div className="card-body">
+          <img src={IMG.workflowGuide} alt="Workflow Flowchart" style={{ borderRadius: 10, border: '1px solid var(--silver-200)', width: '100%' }} />
+        </div>
+      </div>
+    </>
+  );
+}
