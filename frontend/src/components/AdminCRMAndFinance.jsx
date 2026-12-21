@@ -997,8 +997,9 @@ export function AdminPricingPage({ state, setState, showToast }) {
 // ===========================================================================
 // SCREEN 32: ADMIN SETTINGS & CREDENTIALS
 // ===========================================================================
-export function AdminSettingsPage({ state, setState, showToast }) {
-  const s = state.settings;
+export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurrentAdmin, showToast }) {
+  const s = state.settings || {};
+  const activeAdmin = currentAdmin || state.currentAdmin || {};
   const [company, setCompany] = useState({
     companyName: s.companyName || '',
     gstin: s.gstin || '',
@@ -1012,10 +1013,13 @@ export function AdminSettingsPage({ state, setState, showToast }) {
     terms: s.terms || ''
   });
   const [creds, setCreds] = useState({
-    adminMobile: s.adminMobile || '9537272718',
-    adminEmail: s.adminEmail || 'tusharparekh222@gmail.com',
-    adminPassword: ''
+    name: activeAdmin.name || '',
+    mobile: activeAdmin.mobile || '',
+    email: activeAdmin.email || '',
+    currentPassword: '',
+    newPassword: ''
   });
+  const [flushing, setFlushing] = useState(false);
 
   const saveCompany = async (e) => {
     e.preventDefault();
@@ -1031,22 +1035,36 @@ export function AdminSettingsPage({ state, setState, showToast }) {
   const saveCredentials = async (e) => {
     e.preventDefault();
     try {
-      const updated = await api.updateSettings(creds);
-      setState((prev) => ({ ...prev, settings: { ...prev.settings, ...updated } }));
-      setCreds((prev) => ({ ...prev, adminPassword: '' }));
-      showToast('Admin login credentials updated in MongoDB!', 'success');
+      const updatedAdmin = await api.updateMyCredentials(creds);
+      if (onUpdateCurrentAdmin) onUpdateCurrentAdmin(updatedAdmin);
+      else setState((prev) => ({ ...prev, currentAdmin: updatedAdmin }));
+      setCreds((prev) => ({
+        ...prev,
+        name: updatedAdmin.name || prev.name,
+        mobile: updatedAdmin.mobile || prev.mobile,
+        email: updatedAdmin.email || prev.email,
+        currentPassword: '',
+        newPassword: ''
+      }));
+      showToast('Your Admin login credentials have been updated!', 'success');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Could not update credentials.', 'error');
     }
   };
 
-  const handleResetDemo = async () => {
+  const handleFlushBusinessData = async () => {
+    if (!window.confirm('Flush all products, projects, customers, quotations, invoices, payments, and enquiries from MongoDB? Your Admin accounts and Company Settings will be preserved.')) {
+      return;
+    }
+    setFlushing(true);
     try {
-      const fresh = await api.resetDemo();
+      const fresh = await api.flushBusinessData();
       setState(fresh);
-      showToast('MongoDB database restored to clean initial demo dataset.', 'success');
+      showToast('All business data flushed from MongoDB. Ready for fresh live entries.', 'success');
     } catch (err) {
-      showToast(err.message, 'error');
+      showToast(err.message || 'Failed to flush business data.', 'error');
+    } finally {
+      setFlushing(false);
     }
   };
 
@@ -1075,13 +1093,38 @@ export function AdminSettingsPage({ state, setState, showToast }) {
 
       <div>
         <div className="card mb-24">
-          <div className="card-header"><h2 className="card-title">Admin Login Credentials</h2></div>
+          <div className="card-header">
+            <div>
+              <h2 className="card-title">My Admin Login Credentials</h2>
+              <div className="text-xs text-muted">Scoped exclusively to signed-in account: <strong>{activeAdmin.id || 'ADM'}</strong></div>
+            </div>
+          </div>
           <div className="card-body">
+            <div className="demo-banner mb-12" style={{ borderLeftColor: 'var(--navy-700)' }}>
+              <span>Changes here update <strong>only your own Admin account</strong> ({activeAdmin.email || activeAdmin.mobile}). Other Admin accounts cannot be viewed or modified here.</span>
+            </div>
             <form onSubmit={saveCredentials}>
-              <div className="form-group mb-12"><label className="form-label">Registered Admin Mobile No</label><input className="form-control" required value={creds.adminMobile} onChange={(e) => setCreds({ ...creds, adminMobile: e.target.value })} /></div>
-              <div className="form-group mb-12"><label className="form-label">Registered Admin Email</label><input type="email" className="form-control" required value={creds.adminEmail} onChange={(e) => setCreds({ ...creds, adminEmail: e.target.value })} /></div>
-              <div className="form-group mb-16"><label className="form-label">New Password (leave blank to keep current)</label><input type="password" className="form-control" placeholder="Enter new Admin password" value={creds.adminPassword} onChange={(e) => setCreds({ ...creds, adminPassword: e.target.value })} /></div>
-              <button type="submit" className="btn btn-primary btn-sm">Update Admin Credentials</button>
+              <div className="form-group mb-12">
+                <label className="form-label">Display Name <span className="req">*</span></label>
+                <input className="form-control" required value={creds.name} onChange={(e) => setCreds({ ...creds, name: e.target.value })} />
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">My Mobile No <span className="req">*</span></label>
+                <input className="form-control" required value={creds.mobile} onChange={(e) => setCreds({ ...creds, mobile: e.target.value })} />
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">My Email <span className="req">*</span></label>
+                <input type="email" className="form-control" required value={creds.email} onChange={(e) => setCreds({ ...creds, email: e.target.value })} />
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">Current Password <span className="req">*</span></label>
+                <input type="password" className="form-control" required placeholder="Verify your current password" value={creds.currentPassword} onChange={(e) => setCreds({ ...creds, currentPassword: e.target.value })} />
+              </div>
+              <div className="form-group mb-16">
+                <label className="form-label">New Password (leave blank to keep current)</label>
+                <input type="password" className="form-control" minLength={6} placeholder="Enter new password (min 6 chars)" value={creds.newPassword} onChange={(e) => setCreds({ ...creds, newPassword: e.target.value })} />
+              </div>
+              <button type="submit" className="btn btn-primary btn-sm">Update My Login Credentials</button>
             </form>
           </div>
         </div>
@@ -1090,8 +1133,10 @@ export function AdminSettingsPage({ state, setState, showToast }) {
           <div className="card-header"><h2 className="card-title">Database &amp; Stack Status</h2></div>
           <div className="card-body">
             <p className="text-sm text-secondary mb-12">Active Stack: <strong>React 18 + Java 17 Spring Boot + MongoDB Atlas</strong></p>
-            <p className="text-xs text-muted mb-16">Restore initial Siddeshwari sample products, projects, customers, quotations, and invoices into MongoDB:</p>
-            <button className="btn btn-danger btn-sm" onClick={handleResetDemo}>Reset Demo Data in MongoDB</button>
+            <p className="text-xs text-muted mb-16">Clear all products, portfolio projects, customers, quotations, invoices, payments, and enquiries from MongoDB (Admin accounts &amp; company settings stay intact):</p>
+            <button className="btn btn-danger btn-sm" onClick={handleFlushBusinessData} disabled={flushing}>
+              {flushing ? 'Flushing...' : 'Flush All Business Data'}
+            </button>
           </div>
         </div>
       </div>

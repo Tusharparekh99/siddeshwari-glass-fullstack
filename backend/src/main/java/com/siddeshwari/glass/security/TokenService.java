@@ -24,35 +24,40 @@ public class TokenService {
         this.ttlMillis = ttlHours * 3600_000L;
     }
 
-    public String issueToken(String subject) {
+    public String issueToken(String adminId, String email) {
         long expiresAt = Instant.now().toEpochMilli() + ttlMillis;
-        String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString((subject + "|" + expiresAt).getBytes(StandardCharsets.UTF_8));
-        String sig = sign(payload);
-        return payload + "." + sig;
+        String rawPayload = adminId + "|" + email + "|" + expiresAt;
+        String encoded = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(rawPayload.getBytes(StandardCharsets.UTF_8));
+        return encoded + "." + sign(encoded);
     }
 
     public boolean validateToken(String token) {
-        if (token == null || token.isBlank()) return false;
+        return extractAdminId(token) != null;
+    }
+
+    public String extractAdminId(String token) {
+        if (token == null || token.isBlank()) return null;
         String[] parts = token.split("\\.");
-        if (parts.length != 2) return false;
+        if (parts.length != 2) return null;
 
         String expectedSig = sign(parts[0]);
         if (!MessageDigest.isEqual(
                 expectedSig.getBytes(StandardCharsets.UTF_8),
                 parts[1].getBytes(StandardCharsets.UTF_8)
         )) {
-            return false;
+            return null;
         }
 
         try {
             String decoded = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
             String[] fields = decoded.split("\\|");
-            if (fields.length != 2) return false;
-            long expiresAt = Long.parseLong(fields[1]);
-            return Instant.now().toEpochMilli() <= expiresAt;
+            if (fields.length != 3) return null;
+            long expiresAt = Long.parseLong(fields[2]);
+            if (Instant.now().toEpochMilli() > expiresAt) return null;
+            return fields[0];
         } catch (Exception ex) {
-            return false;
+            return null;
         }
     }
 

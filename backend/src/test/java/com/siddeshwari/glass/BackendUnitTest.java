@@ -1,27 +1,44 @@
 package com.siddeshwari.glass;
 
+import com.siddeshwari.glass.dto.ForgotPasswordRequestDto;
+import com.siddeshwari.glass.dto.LoginRequestDto;
+import com.siddeshwari.glass.dto.LoginResponseDto;
+import com.siddeshwari.glass.dto.ProjectDto;
+import com.siddeshwari.glass.dto.UpdateAdminCredentialsDto;
+import com.siddeshwari.glass.exception.DuplicateResourceException;
+import com.siddeshwari.glass.model.AdminUser;
 import com.siddeshwari.glass.model.Project;
+import com.siddeshwari.glass.repository.AdminUserRepository;
+import com.siddeshwari.glass.repository.PasswordResetTokenRepository;
 import com.siddeshwari.glass.security.TokenService;
+import com.siddeshwari.glass.service.EmailService;
+import com.siddeshwari.glass.service.impl.AuthServiceImpl;
+import com.siddeshwari.glass.service.mapper.DtoMapper;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 class BackendUnitTest {
 
     @Test
-    void tokenServiceIssuesAndValidatesHmacToken() {
+    void tokenServiceIssuesAndExtractsAdminId() {
         TokenService service = new TokenService("test-secret-key-2026", 1);
-        String token = service.issueToken("tusharparekh222@gmail.com");
+        String token = service.issueToken("ADM-01", "tusharparekh222@gmail.com");
         assertNotNull(token);
         assertTrue(service.validateToken(token));
-        assertFalse(service.validateToken(token + "tampered"));
-        assertFalse(service.validateToken("invalid"));
+        assertEquals("ADM-01", service.extractAdminId(token));
+        assertNull(service.extractAdminId(token + "tampered"));
     }
 
     @Test
-    void publicProjectProjectionStripsPrivateCustomerId() {
+    void publicProjectDtoStripsPrivateCustomerId() {
         Project p = new Project();
         p.setId("PRJ-001");
         p.setName("Office Partition");
@@ -29,9 +46,64 @@ class BackendUnitTest {
         p.setImages(List.of("assets/images/project-office-partition.jpg"));
         p.setPublished(true);
 
-        Project pub = p.toPublicProjection();
+        ProjectDto pub = DtoMapper.toProjectDto(p, false);
         assertEquals("PRJ-001", pub.getId());
         assertEquals("Office Partition", pub.getName());
         assertNull(pub.getCustomerId());
+    }
+
+    @Test
+    void twoAdminLoginAndPerAdminCredentialIsolation() {
+        AdminUserRepository adminRepo = Mockito.mock(AdminUserRepository.class);
+        PasswordResetTokenRepository tokenRepo = Mockito.mock(PasswordResetTokenRepository.class);
+        EmailService emailService = Mockito.mock(EmailService.class);
+        TokenService tokenService = new TokenService("test-secret-key-2026", 1);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
+
+        AdminUser a1 = new AdminUser();
+        a1.setId("ADM-01");
+        a1.setName("Tushar Parekh");
+        a1.setMobile("9537272718");
+        a1.setEmail("tusharparekh222@gmail.com");
+        a1.setPasswordHash(encoder.encode("Tushar@4262"));
+
+        AdminUser a2 = new AdminUser();
+        a2.setId("ADM-02");
+        a2.setName("Siddeshwari Admin");
+        a2.setMobile("9723618807");
+        a2.setEmail("siddheshwariglass23@gmail.com");
+        a2.setPasswordHash(encoder.encode("Rushabh@8807"));
+
+        when(adminRepo.findByMobile("9537272718")).thenReturn(Optional.of(a1));
+        when(adminRepo.findByEmailIgnoreCase("siddheshwariglass23@gmail.com")).thenReturn(Optional.of(a2));
+        when(adminRepo.findById("ADM-01")).thenReturn(Optional.of(a1));
+        when(adminRepo.findByMobile("9723618807")).thenReturn(Optional.of(a2));
+
+        AuthServiceImpl auth = new AuthServiceImpl(adminRepo, tokenRepo, tokenService, emailService);
+
+        LoginRequestDto req1 = new LoginRequestDto();
+        req1.setIdentifier("9537272718");
+        req1.setPassword("Tushar@4262");
+        LoginResponseDto res1 = auth.login(req1);
+        assertEquals("ADM-01", res1.getAdmin().getId());
+
+        LoginRequestDto req2 = new LoginRequestDto();
+        req2.setIdentifier("siddheshwariglass23@gmail.com");
+        req2.setPassword("Rushabh@8807");
+        LoginResponseDto res2 = auth.login(req2);
+        assertEquals("ADM-02", res2.getAdmin().getId());
+
+        // Admin 1 cannot steal Admin 2's mobile number
+        UpdateAdminCredentialsDto badUpdate = new UpdateAdminCredentialsDto();
+        badUpdate.setMobile("9723618807");
+        badUpdate.setEmail("tusharparekh222@gmail.com");
+        assertThrows(DuplicateResourceException.class, () -> auth.updateOwnCredentials("ADM-01", badUpdate));
+
+        // Forgot password requests OTP strictly for requested admin
+        ForgotPasswordRequestDto fp = new ForgotPasswordRequestDto();
+        fp.setIdentifier("siddheshwariglass23@gmail.com");
+        when(tokenRepo.findByAdminIdAndUsedFalse("ADM-02")).thenReturn(List.of());
+        auth.requestPasswordReset(fp);
+        verify(emailService, times(1)).sendPasswordResetOtp(eq("siddheshwariglass23@gmail.com"), eq("Siddeshwari Admin"), anyString());
     }
 }

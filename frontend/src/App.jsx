@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { api, getStoredToken, setStoredToken } from './api/client';
-import { getInitialFallbackState } from './utils/fallbackData';
+import { getInitialEmptyState } from './utils/fallbackData';
 import {
   OpeningCurtain,
   ScrollTopButton,
@@ -101,7 +101,7 @@ export default function App() {
     }
   });
 
-  const [state, setState] = useState(getInitialFallbackState);
+  const [state, setState] = useState(getInitialEmptyState);
   const [adminAuthed, setAdminAuthed] = useState(Boolean(getStoredToken()));
   const [pendingAdminNav, setPendingAdminNav] = useState(null);
 
@@ -123,24 +123,24 @@ export default function App() {
   const [customerDraftId, setCustomerDraftId] = useState(null);
 
   const [glassDraft, setGlassDraft] = useState({
-    productId: 'PRD-G02', thickness: '8mm', width: 0, height: 0, unit: 'Feet', quantity: 0,
+    productId: '', thickness: '', width: 0, height: 0, unit: 'Feet', quantity: 0,
     additionalCharges: 0, discount: 0, items: [], editingIndex: null, touched: {}, submitted: false
   });
   const [aluDraft, setAluDraft] = useState({
-    productId: 'PRD-A01', sectionType: '1.5mm Wall (2-Track)', length: 0, unit: 'Feet', quantity: 0,
+    productId: '', sectionType: '', length: 0, unit: 'Feet', quantity: 0,
     additionalCharges: 0, discount: 0, items: [], editingIndex: null, touched: {}, submitted: false
   });
   const [quotDraft, setQuotDraft] = useState({
     editingId: null,
-    quotationNumber: 'QT-2026-004',
+    quotationNumber: 'QT-2026-001',
     date: new Date().toISOString().slice(0, 10),
     validUntil: new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10),
     status: 'Draft',
-    customerId: 'CUST-0001',
+    customerId: '',
     items: [],
-    labourCharges: 1800,
-    installationCharges: 2200,
-    transportationCharges: 950,
+    labourCharges: 0,
+    installationCharges: 0,
+    transportationCharges: 0,
     otherCharges: 0,
     discount: 0,
     gstPercent: 18
@@ -231,6 +231,11 @@ export default function App() {
       historyRef.current.push({ route, params });
       if (historyRef.current.length > 30) historyRef.current.shift();
     }
+    const wasAdmin = ADMIN_ROUTES.has(route);
+    const willBeAdmin = ADMIN_ROUTES.has(nextRoute);
+    if (wasAdmin && !willBeAdmin) {
+      loadBackendData();
+    }
     setRoute(nextRoute);
     setParams(nextParams);
     const hash = nextParams.id ? `#${nextRoute}/${nextParams.id}` : `#${nextRoute}`;
@@ -238,7 +243,7 @@ export default function App() {
       try { window.history.replaceState(null, '', hash); } catch (e) { window.location.hash = hash; }
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
-  }, [route, params]);
+  }, [route, params, loadBackendData]);
 
   const goBack = useCallback((fallbackRoute) => {
     if (historyRef.current.length > 0) {
@@ -249,13 +254,16 @@ export default function App() {
     navigate(fallbackRoute || (ADMIN_ROUTES.has(route) ? 'admin-dashboard' : 'home'), {}, false);
   }, [navigate, route]);
 
-  const handleLoginSuccess = async (token) => {
+  const handleLoginSuccess = async (token, adminProfile) => {
     setStoredToken(token);
     setAdminAuthed(true);
     try {
       const adm = await api.getAdminBootstrap();
       setState(adm);
     } catch (err) {
+      if (adminProfile) {
+        setState((prev) => ({ ...prev, currentAdmin: adminProfile }));
+      }
       showToast('Signed in, syncing data...', 'info');
     }
     const target = pendingAdminNav || { route: 'admin-dashboard', params: {} };
@@ -411,7 +419,15 @@ export default function App() {
     } else if (route === 'admin-pricing') {
       adminBody = <AdminPricingPage state={state} setState={setState} showToast={showToast} />;
     } else if (route === 'admin-settings') {
-      adminBody = <AdminSettingsPage state={state} setState={setState} showToast={showToast} />;
+      adminBody = (
+        <AdminSettingsPage
+          state={state}
+          setState={setState}
+          currentAdmin={state.currentAdmin}
+          onUpdateCurrentAdmin={(updatedAdmin) => setState((prev) => ({ ...prev, currentAdmin: updatedAdmin }))}
+          showToast={showToast}
+        />
+      );
     } else if (route === 'admin-guide') {
       adminBody = <AdminGuidePage onNavigate={navigate} onOpenWorkflowModal={() => setWorkflowModalOpen(true)} />;
     } else {
@@ -423,6 +439,7 @@ export default function App() {
         activeRoute={route}
         pageTitle={ROUTE_TITLES[route] || 'Admin Dashboard'}
         settings={state.settings}
+        currentAdmin={state.currentAdmin}
         theme={theme}
         onToggleTheme={toggleTheme}
         onNavigate={navigate}

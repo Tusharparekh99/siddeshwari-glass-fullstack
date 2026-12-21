@@ -52,6 +52,12 @@ export const api = {
 
   login: (identifier, password) => request('/api/auth/login', { method: 'POST', body: { identifier, password } }),
   verifyAuth: () => request('/api/auth/verify', { auth: true }),
+  forgotPassword: (identifier) => request('/api/auth/forgot-password', { method: 'POST', body: { identifier } }),
+  resetPassword: (identifier, otp, newPassword) =>
+    request('/api/auth/reset-password', { method: 'POST', body: { identifier, otp, newPassword } }),
+
+  getMyAdminProfile: () => request('/api/admin/account/me', { auth: true }),
+  updateMyCredentials: (payload) => request('/api/admin/account/credentials', { method: 'PUT', body: payload, auth: true }),
 
   getAdminBootstrap: () => request('/api/admin/bootstrap', { auth: true }),
 
@@ -84,5 +90,5 @@ export const api = {
   recordPayment: (pay) => request('/api/admin/payments', { method: 'POST', body: pay, auth: true }),
 
   updateSettings: (settings) => request('/api/admin/settings', { method: 'PUT', body: settings, auth: true }),
-  resetDemo: () => request('/api/admin/reset-demo', { method: 'POST', auth: true })
+  flushBusinessData: () => request('/api/admin/flush-business-data', { method: 'DELETE', auth: true })
 };

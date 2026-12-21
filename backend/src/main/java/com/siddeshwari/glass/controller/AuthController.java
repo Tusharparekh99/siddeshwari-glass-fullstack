@@ -1,8 +1,10 @@
 package com.siddeshwari.glass.controller;
 
-import com.siddeshwari.glass.model.CompanySettings;
-import com.siddeshwari.glass.repository.CompanySettingsRepository;
-import com.siddeshwari.glass.security.TokenService;
+import com.siddeshwari.glass.dto.*;
+import com.siddeshwari.glass.security.AdminAuthInterceptor;
+import com.siddeshwari.glass.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -10,65 +12,51 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api/auth")
+@RequestMapping("/api")
 public class AuthController {
 
-    private final CompanySettingsRepository settingsRepo;
-    private final TokenService tokenService;
+    private final AuthService authService;
 
-    public AuthController(CompanySettingsRepository settingsRepo, TokenService tokenService) {
-        this.settingsRepo = settingsRepo;
-        this.tokenService = tokenService;
+    public AuthController(AuthService authService) {
+        this.authService = authService;
     }
 
-    public static class LoginRequest {
-        private String identifier;
-        private String password;
-
-        public String getIdentifier() { return identifier; }
-        public void setIdentifier(String identifier) { this.identifier = identifier; }
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
+    @PostMapping("/auth/login")
+    public ResponseEntity<LoginResponseDto> login(@Valid @RequestBody LoginRequestDto request) {
+        return ResponseEntity.ok(authService.login(request));
     }
 
-    @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest req) {
-        if (req == null || req.getIdentifier() == null || req.getPassword() == null) {
-            return ResponseEntity.badRequest().body(Map.of("error", "Identifier and password are required."));
+    @GetMapping("/auth/verify")
+    public ResponseEntity<Map<String, Boolean>> verify(@RequestHeader(value = "Authorization", required = false) String header) {
+        boolean valid = authService.isTokenValid(header);
+        if (!valid) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("authenticated", false));
         }
-
-        CompanySettings settings = settingsRepo.findById("DEFAULT").orElse(null);
-        CompanySettings.AdminCredentials creds = settings != null ? settings.getAdminCredentials() : null;
-
-        String rawId = req.getIdentifier().trim();
-        String normMobile = rawId.replaceAll("\\D", "");
-        String expectedMobile = creds != null && creds.getMobile() != null ? creds.getMobile().replaceAll("\\D", "") : "";
-        String expectedEmail = creds != null && creds.getEmail() != null ? creds.getEmail().trim().toLowerCase() : "";
-        String expectedPwd = creds != null && creds.getPassword() != null ? creds.getPassword() : "";
-
-        boolean idMatches = (!normMobile.isEmpty() && normMobile.equals(expectedMobile))
-                || rawId.toLowerCase().equals(expectedEmail);
-        boolean pwdMatches = req.getPassword().equals(expectedPwd);
-
-        if (!idMatches || !pwdMatches) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("error", "Invalid Mobile No / Email or Password. Only authorized Admin can sign in."));
-        }
-
-        String token = tokenService.issueToken(expectedEmail);
-        return ResponseEntity.ok(Map.of(
-                "token", token,
-                "email", expectedEmail,
-                "mobile", expectedMobile,
-                "role", settings.getCurrentRole() != null ? settings.getCurrentRole() : "owner"
-        ));
+        return ResponseEntity.ok(Map.of("authenticated", true));
     }
 
-    @GetMapping("/verify")
-    public ResponseEntity<?> verify(@RequestHeader(value = "Authorization", required = false) String header) {
-        if (header != null && header.startsWith("Bearer ") && tokenService.validateToken(header.substring(7).trim())) {
-            return ResponseEntity.ok(Map.of("authenticated", true));
-        }
-        return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("authenticated", false));
+    @PostMapping("/auth/forgot-password")
+    public ResponseEntity<Map<String, Object>> forgotPassword(@Valid @RequestBody ForgotPasswordRequestDto request) {
+        return ResponseEntity.ok(authService.requestPasswordReset(request));
+    }
+
+    @PostMapping("/auth/reset-password")
+    public ResponseEntity<Map<String, String>> resetPassword(@Valid @RequestBody ResetPasswordRequestDto request) {
+        return ResponseEntity.ok(authService.resetPassword(request));
+    }
+
+    @GetMapping("/admin/account/me")
+    public ResponseEntity<AdminProfileDto> getMyProfile(HttpServletRequest req) {
+        String adminId = (String) req.getAttribute(AdminAuthInterceptor.LOGGED_IN_ADMIN_ID);
+        return ResponseEntity.ok(authService.getAdminProfile(adminId));
+    }
+
+    @PutMapping("/admin/account/credentials")
+    public ResponseEntity<AdminProfileDto> updateOwnCredentials(
+            HttpServletRequest req,
+            @Valid @RequestBody UpdateAdminCredentialsDto request
+    ) {
+        String adminId = (String) req.getAttribute(AdminAuthInterceptor.LOGGED_IN_ADMIN_ID);
+        return ResponseEntity.ok(authService.updateOwnCredentials(adminId, request));
     }
 }

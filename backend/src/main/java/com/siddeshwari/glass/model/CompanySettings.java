@@ -27,43 +27,8 @@ public class CompanySettings {
     private double defaultLabourCharge;
     private double defaultInstallationCharge;
     private double defaultTransportCharge;
-    private String currentRole = "owner";
-    private AdminCredentials adminCredentials = new AdminCredentials();
     private Map<String, List<String>> productCategories = new LinkedHashMap<>();
     private Map<String, List<String>> projectCategories = new LinkedHashMap<>();
-
-    public static class AdminCredentials {
-        private String mobile;
-        private String email;
-        private String password;
-
-        public String getMobile() { return mobile; }
-        public void setMobile(String mobile) { this.mobile = mobile; }
-        public String getEmail() { return email; }
-        public void setEmail(String email) { this.email = email; }
-        public String getPassword() { return password; }
-        public void setPassword(String password) { this.password = password; }
-    }
-
-    public Map<String, Object> toPublicView() {
-        Map<String, Object> map = new LinkedHashMap<>();
-        map.put("companyName", companyName);
-        map.put("tagline", tagline);
-        map.put("address", address);
-        map.put("phone", phone);
-        map.put("whatsapp", whatsapp);
-        map.put("email", email);
-        map.put("gstin", gstin);
-        map.put("businessHours", businessHours);
-        map.put("upiId", upiId);
-        map.put("bankDetails", bankDetails);
-        map.put("terms", terms);
-        map.put("defaultGstPercent", defaultGstPercent);
-        map.put("defaultLabourCharge", defaultLabourCharge);
-        map.put("defaultInstallationCharge", defaultInstallationCharge);
-        map.put("defaultTransportCharge", defaultTransportCharge);
-        return map;
-    }
 
     public void addProductCategory(String main, List<String> subs) {
         productCategories.put(main, new ArrayList<>(subs));
@@ -105,10 +70,6 @@ public class CompanySettings {
     public void setDefaultInstallationCharge(double defaultInstallationCharge) { this.defaultInstallationCharge = defaultInstallationCharge; }
     public double getDefaultTransportCharge() { return defaultTransportCharge; }
     public void setDefaultTransportCharge(double defaultTransportCharge) { this.defaultTransportCharge = defaultTransportCharge; }
-    public String getCurrentRole() { return currentRole; }
-    public void setCurrentRole(String currentRole) { this.currentRole = currentRole; }
-    public AdminCredentials getAdminCredentials() { return adminCredentials; }
-    public void setAdminCredentials(AdminCredentials adminCredentials) { this.adminCredentials = adminCredentials; }
     public Map<String, List<String>> getProductCategories() { return productCategories; }
     public void setProductCategories(Map<String, List<String>> productCategories) { this.productCategories = productCategories; }
     public Map<String, List<String>> getProjectCategories() { return projectCategories; }

@@ -295,15 +295,11 @@ const SERVICES = [
   { title: 'Custom Glass & Aluminium Work', desc: 'Bespoke architectural projects developed in close coordination with architects and contractors.' }
 ];
 
-const TESTIMONIALS = [
-  { name: 'Ar. Nirav Parekh', role: 'Principal Architect, Studio Grid (Demo)', quote: 'Their slim-frame toughened glass partitions gave our client’s corporate floor a seamless acoustic finish right on schedule.' },
-  { name: 'Ritesh Agrawal', role: 'Homeowner, Bopal (Demo)', quote: 'Using the online calculator gave us a realistic estimate upfront, and the final sliding doors operate effortlessly.' },
-  { name: 'Kunal Mehta', role: 'Project Manager, Skyline Infra (Demo)', quote: 'Reliable material quality, clean itemised billing, and responsive coordination from quotation to final handover.' }
-];
-
 export function HomePage({ state, onNavigate, onEnquireProduct }) {
-  const s = state.settings;
+  const s = state.settings || {};
   const featuredProducts = (state.products || []).filter((p) => p.status === 'Active' && p.featured).slice(0, 6);
+  const allActiveProducts = (state.products || []).filter((p) => p.status === 'Active');
+  const displayProducts = featuredProducts.length > 0 ? featuredProducts : allActiveProducts.slice(0, 6);
   const featuredProjects = (state.projects || [])
     .filter((p) => p.published)
     .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
@@ -340,12 +336,12 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
               </p>
               <div className="hero-stat-grid">
                 <div className="hero-stat">
-                  <div className="hero-stat-val tabular-nums">{(state.products || []).filter((p) => p.status === 'Active').length}+</div>
-                  <div className="hero-stat-lbl">Glass &amp; Alu Lines</div>
+                  <div className="hero-stat-val tabular-nums">{allActiveProducts.length}</div>
+                  <div className="hero-stat-lbl">Active Product Lines</div>
                 </div>
                 <div className="hero-stat">
-                  <div className="hero-stat-val tabular-nums">{Math.max(1, (state.projects || []).filter((p) => p.published).length) * 45}+</div>
-                  <div className="hero-stat-lbl">Completed Sites</div>
+                  <div className="hero-stat-val tabular-nums">{(state.projects || []).filter((p) => p.published).length}</div>
+                  <div className="hero-stat-lbl">Published Projects</div>
                 </div>
                 <div className="hero-stat">
                   <div className="hero-stat-val">4–24mm</div>
@@ -371,15 +367,24 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
             <div>
               <span className="section-eyebrow">Product Range</span>
               <h2 className="section-title">Featured Glass &amp; Aluminium Products</h2>
-              <p className="section-subtitle">Translucent architectural glazing and precision-extruded profiles. All sample rates are illustrative.</p>
+              <p className="section-subtitle">Translucent architectural glazing and precision-extruded profiles managed live from the Admin Catalogue.</p>
             </div>
             <button className="btn btn-outline" onClick={() => onNavigate('products')}>View Full Catalogue &rarr;</button>
           </div>
-          <div className="grid-3" data-reveal>
-            {featuredProducts.map((p) => (
-              <ProductCard key={p.id} product={p} onNavigate={onNavigate} onEnquire={onEnquireProduct} />
-            ))}
-          </div>
+          {displayProducts.length === 0 ? (
+            <div className="card" data-reveal>
+              <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
+                <div className="fw-700 mb-8">No Products Published Yet</div>
+                <p className="text-sm text-muted">Products added in the Admin Portal &rarr; Product Management will appear here automatically.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid-3" data-reveal>
+              {displayProducts.map((p) => (
+                <ProductCard key={p.id} product={p} onNavigate={onNavigate} onEnquire={onEnquireProduct} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -393,11 +398,20 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
             </div>
             <button className="btn btn-primary" onClick={() => onNavigate('projects')}>View All Projects &rarr;</button>
           </div>
-          <div className="grid-3" data-reveal>
-            {featuredProjects.map((prj) => (
-              <ProjectCard key={prj.id} project={prj} onNavigate={onNavigate} />
-            ))}
-          </div>
+          {featuredProjects.length === 0 ? (
+            <div className="card" data-reveal>
+              <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
+                <div className="fw-700 mb-8">No Portfolio Projects Published Yet</div>
+                <p className="text-sm text-muted">Completed projects published in the Admin Portal &rarr; Project Portfolio will appear here automatically.</p>
+              </div>
+            </div>
+          ) : (
+            <div className="grid-3" data-reveal>
+              {featuredProjects.map((prj) => (
+                <ProjectCard key={prj.id} project={prj} onNavigate={onNavigate} />
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -447,31 +461,6 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
         </div>
       </section>
 
-      <section className="section section-glass">
-        <div className="container">
-          <div className="section-header" data-reveal>
-            <div>
-              <span className="section-eyebrow">Client Feedback</span>
-              <h2 className="section-title">Customer Testimonials</h2>
-              <p className="section-subtitle">Sample reviews included as demonstration content for prototype presentation.</p>
-            </div>
-            <span className="illustrative-note">Demonstration Content Only</span>
-          </div>
-          <div className="grid-3" data-reveal>
-            {TESTIMONIALS.map((t) => (
-              <div key={t.name} className="card card-hover">
-                <div className="card-body">
-                  <div className="badge badge-silver mb-12">Sample Review (Demo)</div>
-                  <p className="text-sm mb-16" style={{ color: 'var(--text-primary)', fontStyle: 'italic' }}>“{t.quote}”</p>
-                  <div className="fw-700 text-sm">{t.name}</div>
-                  <div className="text-xs text-muted">{t.role}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section className="section" data-reveal>
         <div className="container">
           <div className="card">
@@ -484,7 +473,7 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
                   <div className="grid-2" style={{ gap: 16 }}>
                     <div>
                       <div className="text-xs fw-700 text-muted">BUSINESS ADDRESS</div>
-                      <div className="text-sm fw-600 mt-8">{s.address}</div>
+                      <div className="text-sm fw-600 mt-8">{s.address || 'Update address in Admin Settings'}</div>
                     </div>
                     <div>
                       <div className="text-xs fw-700 text-muted">BUSINESS HOURS</div>
@@ -492,23 +481,23 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
                     </div>
                     <div>
                       <div className="text-xs fw-700 text-muted">PHONE &amp; WHATSAPP</div>
-                      <div className="text-sm fw-600 mt-8">{s.phone}</div>
+                      <div className="text-sm fw-600 mt-8">{s.phone || 'Update phone in Admin Settings'}</div>
                     </div>
                     <div>
                       <div className="text-xs fw-700 text-muted">EMAIL ADDRESS</div>
-                      <div className="text-sm fw-600 mt-8">{s.email}</div>
+                      <div className="text-sm fw-600 mt-8">{s.email || 'Update email in Admin Settings'}</div>
                     </div>
                   </div>
                   <div className="flex-gap mt-24">
                     <button className="btn btn-primary" onClick={() => onNavigate('contact')}>Send Enquiry</button>
-                    <a className="btn btn-whatsapp" href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+                    <a className="btn btn-whatsapp" href={`https://wa.me/${s.whatsapp || ''}`} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
                   </div>
                 </div>
 
                 <div style={{ background: 'rgba(241,245,250,0.72)', border: '1px solid var(--silver-300)', borderRadius: 12, padding: 24, minHeight: 240, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
-                  <div className="badge badge-navy mb-12">Google Maps Location Placeholder</div>
-                  <div className="fw-700">SG Highway Industrial Estate, Ahmedabad</div>
-                  <p className="text-xs text-muted mt-8" style={{ maxWidth: 320 }}>Interactive Google Maps Embed renders here in the production deployment.</p>
+                  <div className="badge badge-navy mb-12">Showroom Location</div>
+                  <div className="fw-700">{s.companyName || 'Siddeshwari Glass & Aluminium Co.'}</div>
+                  <p className="text-xs text-muted mt-8" style={{ maxWidth: 320 }}>{s.address || 'Business address configured in Admin Settings renders here.'}</p>
                 </div>
               </div>
             </div>
@@ -1157,9 +1146,9 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
 
             <div className="card">
               <div className="card-body" style={{ textAlign: 'center', padding: 36, background: 'var(--silver-100)' }}>
-                <div className="badge badge-navy mb-12">Google Maps Location Placeholder</div>
-                <div className="fw-700 mb-8">{settings.companyName}</div>
-                <p className="text-xs text-muted">SG Highway Industrial Estate, Ahmedabad, Gujarat 380054</p>
+                <div className="badge badge-navy mb-12">Showroom Location</div>
+                <div className="fw-700 mb-8">{settings.companyName || 'Siddeshwari Glass & Aluminium Co.'}</div>
+                <p className="text-xs text-muted">{settings.address || 'Configure business address in Admin Settings'}</p>
               </div>
             </div>
           </div>

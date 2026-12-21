@@ -9,6 +9,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @Component
 public class AdminAuthInterceptor implements HandlerInterceptor {
 
+    public static final String LOGGED_IN_ADMIN_ID = "loggedInAdminId";
     private final TokenService tokenService;
 
     public AdminAuthInterceptor(TokenService tokenService) {
@@ -24,7 +25,9 @@ public class AdminAuthInterceptor implements HandlerInterceptor {
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7).trim();
-            if (tokenService.validateToken(token)) {
+            String adminId = tokenService.extractAdminId(token);
+            if (adminId != null) {
+                request.setAttribute(LOGGED_IN_ADMIN_ID, adminId);
                 return true;
             }
         }

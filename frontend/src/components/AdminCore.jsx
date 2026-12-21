@@ -13,24 +13,78 @@ import {
 // SCREEN 14: ADMIN LOGIN (GATED BEHIND SPRING BOOT AUTH API)
 // ===========================================================================
 export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess, onNavigate, showToast }) {
+  const [mode, setMode] = useState('login'); // 'login' | 'forgot-request' | 'forgot-reset'
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [otp, setOtp] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [maskedEmail, setMaskedEmail] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState('');
+  const [infoMsg, setInfoMsg] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrMsg('');
+    setInfoMsg('');
     setLoading(true);
     try {
       const res = await api.login(identifier, password);
-      showToast('Admin authenticated with Spring Boot backend!', 'success');
-      await onLoginSuccess(res.token);
+      showToast(`Welcome, ${res.admin?.name || 'Admin'}!`, 'success');
+      await onLoginSuccess(res.token, res.admin);
     } catch (err) {
       const msg = err.message || 'Invalid Mobile No / Email or Password. Only authorized Admin can sign in.';
       setErrMsg(msg);
       showToast('Invalid Admin credentials.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRequestOtp = async (e) => {
+    e.preventDefault();
+    setErrMsg('');
+    setInfoMsg('');
+    setLoading(true);
+    try {
+      const res = await api.forgotPassword(identifier);
+      setMaskedEmail(res.maskedEmail || '');
+      setInfoMsg(res.message || 'If the account exists, a 6-digit OTP has been sent to the registered email.');
+      setMode('forgot-reset');
+      showToast('OTP requested for this Admin username.', 'success');
+    } catch (err) {
+      const msg = err.message || 'Could not request password reset OTP.';
+      setErrMsg(msg);
+      showToast(msg, 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResetPassword = async (e) => {
+    e.preventDefault();
+    setErrMsg('');
+    setInfoMsg('');
+    if (newPassword !== confirmPassword) {
+      setErrMsg('New password and confirmation do not match.');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await api.resetPassword(identifier, otp, newPassword);
+      showToast(res.message || 'Password updated! Sign in with your new password.', 'success');
+      setPassword('');
+      setOtp('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setInfoMsg('Password reset successful. Please sign in with your new password.');
+      setMode('login');
+    } catch (err) {
+      const msg = err.message || 'Invalid or expired OTP.';
+      setErrMsg(msg);
+      showToast(msg, 'error');
     } finally {
       setLoading(false);
     }
@@ -44,56 +98,169 @@ export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess,
             <div className="flex-gap">
               <LogoSVG light={false} />
               <div>
-                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{settings.companyName}</div>
+                <div style={{ fontWeight: 800, fontSize: '1.15rem' }}>{settings.companyName || 'Siddeshwari Glass & Aluminium Co.'}</div>
                 <div className="text-xs text-muted">Authorized Admin Portal</div>
               </div>
             </div>
             <ThemeIconButton theme={theme} onToggle={onToggleTheme} />
           </div>
 
-          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: 6 }}>Admin Sign In</h1>
-          <p className="text-sm text-muted mb-20">Only the authorized Admin can sign in using their registered Mobile Number or Email and Password.</p>
+          <h1 style={{ fontSize: '1.35rem', fontWeight: 700, marginBottom: 6 }}>
+            {mode === 'login' ? 'Admin Sign In' : 'Reset Admin Password'}
+          </h1>
+          <p className="text-sm text-muted mb-20">
+            {mode === 'login' && 'Only registered Admins can sign in using their Mobile Number or Email and Password.'}
+            {mode === 'forgot-request' && 'Enter your specific Admin Mobile Number or Email to receive a 6-digit password reset OTP for that account only.'}
+            {mode === 'forgot-reset' && `Enter the 6-digit OTP sent to ${maskedEmail || 'your registered email'} and set a new password for ${identifier}.`}
+          </p>
 
           {errMsg && (
             <div className="demo-banner mb-16" style={{ background: 'var(--danger-bg)', borderColor: 'var(--danger-border)', borderLeftColor: 'var(--danger)', color: 'var(--danger)' }}>
               {errMsg}
             </div>
           )}
-
-          <form onSubmit={handleSubmit}>
-            <div className="form-group mb-12">
-              <label className="form-label">Admin Mobile No or Email <span className="req">*</span></label>
-              <input
-                className="form-control"
-                required
-                autoComplete="username"
-                placeholder="Enter registered Mobile No or Email"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-              />
+          {infoMsg && (
+            <div className="demo-banner mb-16" style={{ background: 'var(--success-bg)', borderColor: 'var(--success)', borderLeftColor: 'var(--success)', color: 'var(--success)' }}>
+              {infoMsg}
             </div>
-            <div className="form-group mb-16">
-              <label className="form-label">Password <span className="req">*</span></label>
-              <div className="flex-gap">
+          )}
+
+          {mode === 'login' && (
+            <form onSubmit={handleSubmit}>
+              <div className="form-group mb-12">
+                <label className="form-label">Admin Mobile No or Email <span className="req">*</span></label>
                 <input
-                  type={showPwd ? 'text' : 'password'}
                   className="form-control"
-                  style={{ flex: 1 }}
                   required
-                  autoComplete="current-password"
-                  placeholder="Enter Admin password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="username"
+                  placeholder="Enter registered Mobile No or Email"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
                 />
-                <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowPwd((v) => !v)}>
-                  {showPwd ? 'Hide' : 'Show'}
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">Password <span className="req">*</span></label>
+                <div className="flex-gap">
+                  <input
+                    type={showPwd ? 'text' : 'password'}
+                    className="form-control"
+                    style={{ flex: 1 }}
+                    required
+                    autoComplete="current-password"
+                    placeholder="Enter Admin password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => setShowPwd((v) => !v)}>
+                    {showPwd ? 'Hide' : 'Show'}
+                  </button>
+                </div>
+              </div>
+              <div className="flex-between mb-16">
+                <span />
+                <button
+                  type="button"
+                  className="text-xs fw-600"
+                  style={{ background: 'none', border: 'none', padding: 0, color: 'var(--blue-500)', cursor: 'pointer' }}
+                  onClick={() => { setErrMsg(''); setInfoMsg(''); setMode('forgot-request'); }}
+                >
+                  Forgot Password?
                 </button>
               </div>
-            </div>
-            <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
-              {loading ? 'Signing In...' : 'Sign In to Admin Portal'}
-            </button>
-          </form>
+              <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading ? 'Signing In...' : 'Sign In to Admin Portal'}
+              </button>
+            </form>
+          )}
+
+          {mode === 'forgot-request' && (
+            <form onSubmit={handleRequestOtp}>
+              <div className="form-group mb-16">
+                <label className="form-label">Your Admin Mobile No or Email <span className="req">*</span></label>
+                <input
+                  className="form-control"
+                  required
+                  placeholder="Enter your Mobile No or Email"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading ? 'Sending OTP...' : 'Send 6-Digit Reset OTP'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm mt-12"
+                style={{ width: '100%' }}
+                onClick={() => { setErrMsg(''); setInfoMsg(''); setMode('login'); }}
+              >
+                &larr; Back to Sign In
+              </button>
+            </form>
+          )}
+
+          {mode === 'forgot-reset' && (
+            <form onSubmit={handleResetPassword}>
+              <div className="form-group mb-12">
+                <label className="form-label">Admin Username</label>
+                <input className="form-control" value={identifier} readOnly />
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">6-Digit OTP <span className="req">*</span></label>
+                <input
+                  className="form-control"
+                  required
+                  maxLength={6}
+                  placeholder="Enter 6-digit OTP"
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                />
+              </div>
+              <div className="form-group mb-12">
+                <label className="form-label">New Password <span className="req">*</span></label>
+                <input
+                  type="password"
+                  className="form-control"
+                  required
+                  minLength={6}
+                  placeholder="Minimum 6 characters"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </div>
+              <div className="form-group mb-16">
+                <label className="form-label">Confirm New Password <span className="req">*</span></label>
+                <input
+                  type="password"
+                  className="form-control"
+                  required
+                  minLength={6}
+                  placeholder="Re-enter new password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                />
+              </div>
+              <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading ? 'Updating Password...' : 'Verify OTP & Reset Password'}
+              </button>
+              <div className="flex-between mt-12">
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => { setErrMsg(''); setMode('forgot-request'); }}
+                >
+                  Change Username
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => { setErrMsg(''); setInfoMsg(''); setMode('login'); }}
+                >
+                  Back to Sign In
+                </button>
+              </div>
+            </form>
+          )}
 
           <button className="btn btn-outline btn-sm mt-16" style={{ width: '100%' }} onClick={() => onNavigate('home')}>
             &larr; Back to Public Website
@@ -128,6 +295,7 @@ export function AdminShell({
   activeRoute,
   pageTitle,
   settings,
+  currentAdmin,
   theme,
   onToggleTheme,
   onNavigate,
@@ -183,7 +351,9 @@ export function AdminShell({
               </button>
               <div style={{ minWidth: 0 }}>
                 <div className="admin-topbar-title">{pageTitle}</div>
-                <div className="text-xs text-muted">Role: <strong>Business Owner (Admin)</strong></div>
+                <div className="text-xs text-muted">
+                  Signed in: <strong>{currentAdmin?.name || 'Admin'}</strong>{currentAdmin?.email ? ` (${currentAdmin.email})` : ''}
+                </div>
               </div>
             </div>
             <div className="admin-mobile-theme">
@@ -229,16 +399,17 @@ export function AdminDashboardOverview({ state, onNavigate }) {
     count: quotations.filter((q) => q.status === st).length
   }));
 
-  const currentInvoiceSum = invoices.reduce((s, inv) => s + computeDocumentTotals(inv).grandTotal, 0);
-  const monthlySales = [
-    { month: 'Jul', amount: 42000 },
-    { month: 'Aug', amount: 68500 },
-    { month: 'Sep', amount: 54000 },
-    { month: 'Oct', amount: 81200 },
-    { month: 'Nov', amount: 74000 },
-    { month: 'Dec', amount: Math.max(48000, Math.round(currentInvoiceSum)) }
-  ];
-  const maxSale = Math.max(...monthlySales.map((m) => m.amount), 1);
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const now = new Date();
+  const monthlySales = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    const amount = invoices
+      .filter((inv) => (inv.date || '').startsWith(key))
+      .reduce((s, inv) => s + computeDocumentTotals(inv).grandTotal, 0);
+    return { month: monthNames[d.getMonth()], amount: Math.round(amount) };
+  });
+  const maxSale = Math.max(...monthlySales.map((m) => m.amount), 1000);
 
   return (
     <>
@@ -258,7 +429,7 @@ export function AdminDashboardOverview({ state, onNavigate }) {
       <div className="grid-2 mb-24">
         <div className="card">
           <div className="card-header">
-            <h2 className="card-title">Sales Overview (Illustrative Monthly Billing)</h2>
+            <h2 className="card-title">Sales Overview (Last 6 Months Billing)</h2>
             <span className="badge badge-silver">INR</span>
           </div>
           <div className="card-body">
