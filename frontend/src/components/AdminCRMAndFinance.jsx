@@ -1021,6 +1021,16 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
   });
   const [flushing, setFlushing] = useState(false);
 
+  React.useEffect(() => {
+    if (!activeAdmin?.id) return;
+    setCreds((prev) => ({
+      ...prev,
+      name: activeAdmin.name || '',
+      mobile: activeAdmin.mobile || '',
+      email: activeAdmin.email || ''
+    }));
+  }, [activeAdmin.id, activeAdmin.name, activeAdmin.mobile, activeAdmin.email]);
+
   const saveCompany = async (e) => {
     e.preventDefault();
     try {

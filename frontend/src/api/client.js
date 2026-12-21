@@ -16,18 +16,30 @@ export function setStoredToken(token) {
   } catch (e) {}
 }
 
-async function request(path, { method = 'GET', body, auth = false } = {}) {
+async function request(path, { method = 'GET', body, auth = false, retry = 1 } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth) {
     const token = getStoredToken();
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${API_BASE}${path}`, {
-    method,
-    headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined
-  });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method,
+      headers,
+      body: body !== undefined ? JSON.stringify(body) : undefined
+    });
+  } catch (networkErr) {
+    if (retry > 0 && (method === 'GET' || path.startsWith('/api/auth/'))) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      return request(path, { method, body, auth, retry: retry - 1 });
+    }
+    const err = new Error('Cannot reach backend server right now. If Render just restarted or is waking up (free tier takes ~50s), wait a moment and try again.');
+    err.status = 0;
+    err.cause = networkErr;
+    throw err;
+  }
 
   const text = await res.text();
   let data = null;
