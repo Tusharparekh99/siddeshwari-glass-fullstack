@@ -161,7 +161,7 @@ export function AdminProductFormPage({ state, setState, productDraft, onDone, sh
       featured,
       status,
       createdAt: existing ? existing.createdAt : new Date().toISOString().slice(0, 10),
-      specs: existing ? existing.specs : { 'Price Status': 'Illustrative Demo Value', 'Unit': unit }
+      specs: existing ? existing.specs : { 'Price Status': 'Standard Rate', 'Unit': unit }
     };
 
     setSaving(true);

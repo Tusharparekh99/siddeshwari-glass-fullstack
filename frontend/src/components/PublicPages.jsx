@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import emailjs from '@emailjs/browser';
-import { LogoSVG, ThemeIconButton, StatusBadge } from './SharedUI';
+import { LogoSVG, ThemeIconButton } from './SharedUI';
 import { api } from '../api/client';
 import {
   formatINR,
@@ -565,7 +565,7 @@ export function ProductsCataloguePage({ state, filters, setFilters, onNavigate, 
           <div>
             <span className="section-eyebrow">Catalogue</span>
             <h1 className="section-title">Glass Products &amp; Aluminium Sections</h1>
-            <p className="section-subtitle">Browse architectural glazing and precision aluminium sections. All prices shown are illustrative demo values.</p>
+            <p className="section-subtitle">Browse architectural glazing and precision aluminium sections managed live from our catalogue.</p>
           </div>
           <div className="illustrative-note">Illustrative Price – Actual Price May Vary.</div>
         </div>
@@ -1112,7 +1112,6 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       subject: trimmed.subject,
       title: trimmed.subject,
       message: `${trimmed.message}\n\nCustomer Email: ${trimmed.email}\nMobile: ${trimmed.mobile}`,
-      raw_message: trimmed.message,
       to_email: EMAILJS_TO_EMAIL
     };
 

@@ -63,12 +63,10 @@ export const api = {
   submitEnquiry: (payload) => request('/api/public/enquiries', { method: 'POST', body: payload }),
 
   login: (identifier, password) => request('/api/auth/login', { method: 'POST', body: { identifier, password } }),
-  verifyAuth: () => request('/api/auth/verify', { auth: true }),
   forgotPassword: (identifier) => request('/api/auth/forgot-password', { method: 'POST', body: { identifier } }),
   resetPassword: (identifier, otp, newPassword) =>
     request('/api/auth/reset-password', { method: 'POST', body: { identifier, otp, newPassword } }),
 
-  getMyAdminProfile: () => request('/api/admin/account/me', { auth: true }),
   updateMyCredentials: (payload) => request('/api/admin/account/credentials', { method: 'PUT', body: payload, auth: true }),
 
   getAdminBootstrap: () => request('/api/admin/bootstrap', { auth: true }),

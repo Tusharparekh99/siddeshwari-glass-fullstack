@@ -65,7 +65,6 @@ export function GlassCalculatorView({
   if (addChg < 0) errors.additionalCharges = 'Cannot be negative';
   if (disc < 0) errors.discount = 'Cannot be negative';
 
-  const hasInteracted = draft.touched || draft.submitted;
   const visibleErrors = {
     width: (draft.touched?.width || draft.submitted) ? errors.width : '',
     height: (draft.touched?.height || draft.submitted) ? errors.height : '',
@@ -1527,7 +1526,7 @@ export function InvoicePreviewPage({
               >
                 Share on WhatsApp
               </button>
-              {(state.currentAdmin?.role === 'owner' || state.settings?.currentRole === 'owner') && (
+              {state.currentAdmin?.role === 'owner' && (
                 <button className="btn btn-outline btn-sm" onClick={openEdit}>Edit Invoice</button>
               )}
               <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-invoices')}>All Invoices</button>
