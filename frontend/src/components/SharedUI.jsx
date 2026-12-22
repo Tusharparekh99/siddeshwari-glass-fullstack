@@ -1,6 +1,128 @@
 import React, { useState, useEffect } from 'react';
 import { formatINR, formatWhatsAppDigits, getWhatsAppHref, IMG } from '../utils/calculations';
 
+function useEscapeKey(active, onClose) {
+  useEffect(() => {
+    if (!active || !onClose) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [active, onClose]);
+}
+
+export function SkeletonCardGrid({ count = 3 }) {
+  return (
+    <div className="grid-3" aria-busy="true" aria-label="Loading content">
+      {Array.from({ length: count }).map((_, idx) => (
+        <div key={idx} className="card">
+          <div className="skeleton-block" style={{ height: 215, borderRadius: 0 }} />
+          <div className="card-body">
+            <div className="skeleton-block mb-12" style={{ width: '42%', height: 18, borderRadius: 999 }} />
+            <div className="skeleton-block mb-8" style={{ width: '82%', height: 20 }} />
+            <div className="skeleton-block mb-8" style={{ width: '100%', height: 14 }} />
+            <div className="skeleton-block mb-16" style={{ width: '68%', height: 14 }} />
+            <div className="flex-gap">
+              <div className="skeleton-block" style={{ flex: 1, height: 34, borderRadius: 8 }} />
+              <div className="skeleton-block" style={{ flex: 1, height: 34, borderRadius: 8 }} />
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function SkeletonDetailView() {
+  return (
+    <section className="section-sm" aria-busy="true" aria-label="Loading details">
+      <div className="container">
+        <div className="skeleton-block mb-16" style={{ width: 92, height: 34, borderRadius: 8 }} />
+        <div className="card">
+          <div className="card-body" style={{ padding: 28 }}>
+            <div className="product-detail-grid">
+              <div className="skeleton-block" style={{ width: '100%', height: 380, borderRadius: 12 }} />
+              <div>
+                <div className="skeleton-block mb-12" style={{ width: '45%', height: 20, borderRadius: 999 }} />
+                <div className="skeleton-block mb-12" style={{ width: '80%', height: 32 }} />
+                <div className="skeleton-block mb-8" style={{ width: '100%', height: 16 }} />
+                <div className="skeleton-block mb-16" style={{ width: '72%', height: 16 }} />
+                <div className="skeleton-block mb-16" style={{ width: '100%', height: 130, borderRadius: 10 }} />
+                <div className="flex-gap">
+                  <div className="skeleton-block" style={{ width: 170, height: 44, borderRadius: 10 }} />
+                  <div className="skeleton-block" style={{ width: 160, height: 44, borderRadius: 10 }} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function SkeletonTable({ rows = 5, cols = 6 }) {
+  return (
+    <div className="card" aria-busy="true" aria-label="Loading records">
+      <div className="table-wrap">
+        <table className="data-table">
+          <thead>
+            <tr>
+              {Array.from({ length: cols }).map((_, i) => (
+                <th key={i}><div className="skeleton-block" style={{ width: `${55 + (i % 3) * 15}%`, height: 12 }} /></th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from({ length: rows }).map((_, r) => (
+              <tr key={r}>
+                {Array.from({ length: cols }).map((__, c) => (
+                  <td key={c}><div className="skeleton-block" style={{ width: `${50 + ((r + c) % 4) * 12}%`, height: 15 }} /></td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export function SkeletonDashboard() {
+  return (
+    <div aria-busy="true" aria-label="Loading dashboard">
+      <div className="grid-4 mb-24">
+        {Array.from({ length: 8 }).map((_, i) => (
+          <div key={i} className="stat-card">
+            <div className="skeleton-block mb-8" style={{ width: '58%', height: 12 }} />
+            <div className="skeleton-block" style={{ width: '42%', height: 28 }} />
+          </div>
+        ))}
+      </div>
+      <div className="grid-2 mb-24">
+        <div className="card"><div className="card-body"><div className="skeleton-block" style={{ height: 210, borderRadius: 10 }} /></div></div>
+        <div className="card"><div className="card-body"><div className="skeleton-block" style={{ height: 210, borderRadius: 10 }} /></div></div>
+      </div>
+      <SkeletonTable rows={4} cols={4} />
+    </div>
+  );
+}
+
+export function EmptyTableRow({ colSpan, title, message, actionLabel, onAction }) {
+  return (
+    <tr>
+      <td colSpan={colSpan} className="empty-state-cell">
+        <div className="fw-700 text-sm mb-8" style={{ color: 'var(--text-primary)' }}>{title}</div>
+        {message && <p className="text-xs text-muted mb-12">{message}</p>}
+        {actionLabel && onAction && (
+          <button type="button" className="btn btn-primary btn-sm" onClick={onAction}>{actionLabel}</button>
+        )}
+      </td>
+    </tr>
+  );
+}
+
 export function LogoSVG({ light = false }) {
   const stroke = light ? '#FFFFFF' : '#0F2744';
   const accent = light ? '#60A5FA' : '#1D5B9B';
@@ -143,6 +265,7 @@ export function ToastStack({ toasts, onDismiss }) {
 
 export function LightboxModal({ lightbox, onClose }) {
   const [idx, setIdx] = useState(lightbox ? lightbox.startIndex || 0 : 0);
+  useEscapeKey(Boolean(lightbox && lightbox.images && lightbox.images.length), onClose);
 
   useEffect(() => {
     if (lightbox) setIdx(lightbox.startIndex || 0);
@@ -182,6 +305,7 @@ export function LightboxModal({ lightbox, onClose }) {
 export function WhatsAppShareModal({ data, settings, onClose, showToast }) {
   const [phone, setPhone] = useState('');
   const [msg, setMsg] = useState('');
+  useEscapeKey(Boolean(data), onClose);
 
   useEffect(() => {
     if (!data) return;
@@ -273,6 +397,7 @@ export function WhatsAppShareModal({ data, settings, onClose, showToast }) {
 }
 
 export function PdfPrintModal({ data, onClose }) {
+  useEscapeKey(Boolean(data), onClose);
   if (!data) return null;
   return (
     <div className="modal-backdrop open no-print" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -305,6 +430,7 @@ export function PdfPrintModal({ data, onClose }) {
 }
 
 export function WorkflowGuideModal({ open, onClose }) {
+  useEscapeKey(open, onClose);
   if (!open) return null;
   return (
     <div className="modal-backdrop open no-print" onClick={(e) => e.target === e.currentTarget && onClose()}>

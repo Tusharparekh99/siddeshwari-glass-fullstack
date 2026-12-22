@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StatusBadge } from './SharedUI';
+import { StatusBadge, SkeletonTable, EmptyTableRow } from './SharedUI';
 import { api } from '../api/client';
 import {
   computeDocumentTotals,
@@ -14,7 +14,7 @@ import {
 // ===========================================================================
 // SCREENS 21-26: CUSTOMER MANAGEMENT, REGISTRATION & 6-TAB PROFILE
 // ===========================================================================
-export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCustomer, onCreateQuotationForCustomer, onOpenWhatsApp }) {
+export function AdminCustomersPage({ state, loading = false, onNavigate, onNewCustomer, onEditCustomer, onCreateQuotationForCustomer, onOpenWhatsApp }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [sort, setSort] = useState('recent');
@@ -57,6 +57,9 @@ export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCus
         <button className="btn btn-primary" onClick={onNewCustomer}>+ Add New Customer</button>
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={8} />
+      ) : (
       <div className="card">
         <div className="table-wrap">
           <table className="data-table">
@@ -64,7 +67,15 @@ export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCus
               <tr><th>Customer ID</th><th>Customer Name</th><th>Mobile</th><th>Type</th><th>Quotes / Invoices</th><th>Business Value</th><th>Reg. Date</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {pageItems.map((c) => {
+              {pageItems.length === 0 ? (
+                <EmptyTableRow
+                  colSpan={8}
+                  title="No Customers Found"
+                  message="Register customers to manage quotations, invoices, payments, and WhatsApp billing."
+                  actionLabel="+ Add New Customer"
+                  onAction={onNewCustomer}
+                />
+              ) : pageItems.map((c) => {
                 const st = getCustomerStats(state, c.id);
                 return (
                   <tr key={c.id}>
@@ -136,6 +147,7 @@ export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCus
           </div>
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -646,6 +658,7 @@ export function AdminCustomerProfilePage({
 // ===========================================================================
 export function AdminQuotationsPage({
   state,
+  loading = false,
   setState,
   onLoadQuotation,
   onConvertQuotation,
@@ -702,12 +715,23 @@ export function AdminQuotationsPage({
         </div>
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={7} />
+      ) : (
       <div className="card">
         <div className="table-wrap">
           <table className="data-table">
             <thead><tr><th>Quote #</th><th>Customer</th><th>Date</th><th>Items</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
-              {filtered.map((q) => {
+              {filtered.length === 0 ? (
+                <EmptyTableRow
+                  colSpan={7}
+                  title="No Quotations Yet"
+                  message="Create a quotation from the Glass Calculator, Aluminium Calculator, or Quotation Generator."
+                  actionLabel="+ Create Quotation"
+                  onAction={() => onNavigate('admin-quotation-edit')}
+                />
+              ) : filtered.map((q) => {
                 const c = (state.customers || []).find((x) => x.id === q.customerId);
                 const grand = computeDocumentTotals(q).grandTotal;
                 return (
@@ -738,11 +762,12 @@ export function AdminQuotationsPage({
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }
 
-export function AdminInvoicesPage({ state, onNavigate, onOpenWhatsApp }) {
+export function AdminInvoicesPage({ state, loading = false, onNavigate, onOpenWhatsApp }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [customerId, setCustomerId] = useState('');
@@ -777,12 +802,23 @@ export function AdminInvoicesPage({ state, onNavigate, onOpenWhatsApp }) {
         </div>
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={8} />
+      ) : (
       <div className="card">
         <div className="table-wrap">
           <table className="data-table">
             <thead><tr><th>Invoice #</th><th>Quote Ref</th><th>Customer</th><th>Date</th><th>Grand Total</th><th>Paid / Balance</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody>
-              {filtered.map((inv) => {
+              {filtered.length === 0 ? (
+                <EmptyTableRow
+                  colSpan={8}
+                  title="No Invoices Issued Yet"
+                  message="Convert any saved Quotation into a Tax Invoice to print, share on WhatsApp, or track payments."
+                  actionLabel="View Quotations"
+                  onAction={() => onNavigate('admin-quotations')}
+                />
+              ) : filtered.map((inv) => {
                 const c = (state.customers || []).find((x) => x.id === inv.customerId);
                 const ps = getInvoicePaymentSummary(state.payments, inv);
                 return (
@@ -807,6 +843,7 @@ export function AdminInvoicesPage({ state, onNavigate, onOpenWhatsApp }) {
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -814,7 +851,8 @@ export function AdminInvoicesPage({ state, onNavigate, onOpenWhatsApp }) {
 // ===========================================================================
 // SCREEN 30: PAYMENT MANAGEMENT
 // ===========================================================================
-export function AdminPaymentsPage({ state, setState, showToast }) {
+export function AdminPaymentsPage({ state, loading = false, setState, showToast }) {
+  if (loading) return <SkeletonTable rows={5} cols={6} />;
   const invoices = state.invoices || [];
   const customers = state.customers || [];
   const [customerId, setCustomerId] = useState(customers[0]?.id || '');

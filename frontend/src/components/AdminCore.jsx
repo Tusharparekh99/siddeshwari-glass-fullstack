@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LogoSVG, ThemeIconButton, StatusBadge } from './SharedUI';
+import { LogoSVG, ThemeIconButton, StatusBadge, SkeletonDashboard, SkeletonCardGrid, EmptyTableRow } from './SharedUI';
 import { api } from '../api/client';
 import {
   computeDocumentTotals,
@@ -385,7 +385,8 @@ export function AdminShell({
 // ===========================================================================
 // SCREEN 15: ADMIN DASHBOARD OVERVIEW
 // ===========================================================================
-export function AdminDashboardOverview({ state, onNavigate }) {
+export function AdminDashboardOverview({ state, loading = false, onNavigate }) {
+  if (loading) return <SkeletonDashboard />;
   const invoices = state.invoices || [];
   const quotations = state.quotations || [];
   const customers = state.customers || [];
@@ -501,7 +502,9 @@ export function AdminDashboardOverview({ state, onNavigate }) {
             <table className="data-table">
               <thead><tr><th>Quote #</th><th>Customer</th><th>Total</th><th>Status</th></tr></thead>
               <tbody>
-                {quotations.slice(0, 4).map((q) => {
+                {quotations.length === 0 ? (
+                  <EmptyTableRow colSpan={4} title="No Quotations Yet" message="Create one via Quotation Generator or Calculators." />
+                ) : quotations.slice(0, 4).map((q) => {
                   const cust = customers.find((c) => c.id === q.customerId);
                   return (
                     <tr key={q.id}>
@@ -526,7 +529,9 @@ export function AdminDashboardOverview({ state, onNavigate }) {
             <table className="data-table">
               <thead><tr><th>Invoice #</th><th>Customer</th><th>Total</th><th>Payment</th></tr></thead>
               <tbody>
-                {invoices.slice(0, 4).map((inv) => {
+                {invoices.length === 0 ? (
+                  <EmptyTableRow colSpan={4} title="No Invoices Yet" message="Convert any quotation to issue an A4 Tax Invoice." />
+                ) : invoices.slice(0, 4).map((inv) => {
                   const cust = customers.find((c) => c.id === inv.customerId);
                   const ps = getInvoicePaymentSummary(payments, inv);
                   return (
@@ -554,7 +559,9 @@ export function AdminDashboardOverview({ state, onNavigate }) {
             <table className="data-table">
               <thead><tr><th>ID</th><th>Customer</th><th>Type</th><th>Joined</th></tr></thead>
               <tbody>
-                {customers.slice(0, 4).map((c) => (
+                {customers.length === 0 ? (
+                  <EmptyTableRow colSpan={4} title="No Registered Customers" message="Add your first customer in CRM." />
+                ) : customers.slice(0, 4).map((c) => (
                   <tr key={c.id} style={{ cursor: 'pointer' }} onClick={() => onNavigate('admin-customer', { id: c.id })}>
                     <td className="mono-code text-xs">{c.id}</td>
                     <td><strong>{c.name}</strong><div className="text-xs text-muted">{c.mobile}</div></td>
@@ -573,7 +580,9 @@ export function AdminDashboardOverview({ state, onNavigate }) {
             <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-payments')}>Payments</button>
           </div>
           <div className="card-body">
-            {payments.slice(0, 3).map((p) => {
+            {payments.length === 0 ? (
+              <p className="text-xs text-muted mb-12">No payments recorded yet.</p>
+            ) : payments.slice(0, 3).map((p) => {
               const c = customers.find((x) => x.id === p.customerId);
               return (
                 <div key={p.id} className="flex-between mb-12" style={{ paddingBottom: 10, borderBottom: '1px solid var(--silver-200)' }}>
@@ -586,7 +595,9 @@ export function AdminDashboardOverview({ state, onNavigate }) {
               );
             })}
             <div className="text-xs fw-700 text-muted mb-8 mt-12">RECENT PORTFOLIO PROJECTS</div>
-            {projects.slice(0, 2).map((prj) => (
+            {projects.length === 0 ? (
+              <p className="text-xs text-muted">No portfolio projects added yet.</p>
+            ) : projects.slice(0, 2).map((prj) => (
               <div key={prj.id} className="flex-between mb-8">
                 <span className="text-sm">{prj.name}</span>
                 <StatusBadge status={prj.status} />
@@ -695,10 +706,12 @@ export function AdminGuidePage({ onNavigate, onOpenWorkflowModal }) {
 // ===========================================================================
 // ADMIN WEBSITE ENQUIRIES INBOX
 // ===========================================================================
-export function AdminEnquiriesPage({ state, setState, onNavigate, showToast }) {
+export function AdminEnquiriesPage({ state, loading = false, setState, onNavigate, showToast }) {
   const [search, setSearch] = useState('');
   const enquiries = state.enquiries || [];
   const customers = state.customers || [];
+
+  if (loading) return <SkeletonCardGrid count={2} />;
 
   const filtered = enquiries.filter((e) => {
     if (!search.trim()) return true;

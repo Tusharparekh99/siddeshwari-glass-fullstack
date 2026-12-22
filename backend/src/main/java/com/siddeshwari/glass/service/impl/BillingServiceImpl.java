@@ -78,6 +78,9 @@ public class BillingServiceImpl implements BillingService {
 
     @Override
     public QuotationDto updateQuotation(String id, QuotationDto request) {
+        if (!quotationRepo.existsById(id)) {
+            throw new ResourceNotFoundException("Quotation not found: " + id);
+        }
         Quotation q = DtoMapper.toQuotationEntity(request);
         q.setId(id);
         if (q.getQuotationNumber() == null || q.getQuotationNumber().isBlank()) {
@@ -157,7 +160,13 @@ public class BillingServiceImpl implements BillingService {
     public PaymentDto recordPayment(PaymentDto request) {
         Payment p = DtoMapper.toPaymentEntity(request);
         if (p.getId() == null || p.getId().isBlank()) {
-            p.setId("PAY-" + (1000 + paymentRepo.count() + 1));
+            long num = paymentRepo.count() + 1;
+            String payId = "PAY-" + (1000 + num);
+            while (paymentRepo.existsById(payId)) {
+                num++;
+                payId = "PAY-" + (1000 + num);
+            }
+            p.setId(payId);
         }
         if (p.getDate() == null || p.getDate().isBlank()) {
             p.setDate(LocalDate.now().toString());

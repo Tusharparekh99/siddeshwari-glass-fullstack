@@ -417,6 +417,45 @@ body.admin-mode .glass-skyline-backdrop {
   transform: none;
 }
 
+/* Skeleton Loaders & Empty State System */
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: rgba(203, 213, 225, 0.55);
+}
+
+.skeleton-block::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.68) 50%, transparent 100%);
+  animation: skeletonShimmer 1.35s ease-in-out infinite;
+}
+
+@keyframes skeletonShimmer {
+  100% { transform: translateX(100%); }
+}
+
+html[data-theme="dark"] .skeleton-block {
+  background: rgba(51, 65, 85, 0.65);
+}
+
+html[data-theme="dark"] .skeleton-block::after {
+  background: linear-gradient(90deg, transparent 0%, rgba(148, 163, 184, 0.22) 50%, transparent 100%);
+}
+
+.empty-state-cell {
+  text-align: center;
+  padding: 40px 20px !important;
+  color: var(--text-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-block::after { animation: none; }
+}
+
 /* Public Website Page-Load Animations (Every Public Page) */
 .public-page-enter {
   display: flow-root;

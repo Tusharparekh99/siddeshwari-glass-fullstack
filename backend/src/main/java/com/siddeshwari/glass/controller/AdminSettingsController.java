@@ -6,6 +6,7 @@ import com.siddeshwari.glass.dto.CompanySettingsDto;
 import com.siddeshwari.glass.security.AdminAuthInterceptor;
 import com.siddeshwari.glass.service.SettingsService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -26,12 +27,12 @@ public class AdminSettingsController {
     }
 
     @PutMapping("/settings")
-    public ResponseEntity<CompanySettingsDto> updateSettings(@RequestBody CompanySettingsDto request) {
+    public ResponseEntity<CompanySettingsDto> updateSettings(@Valid @RequestBody CompanySettingsDto request) {
         return ResponseEntity.ok(settingsService.updateSettings(request));
     }
 
     @PutMapping("/categories")
-    public ResponseEntity<CategoriesUpdateDto> updateCategories(@RequestBody CategoriesUpdateDto request) {
+    public ResponseEntity<CategoriesUpdateDto> updateCategories(@Valid @RequestBody CategoriesUpdateDto request) {
         return ResponseEntity.ok(settingsService.updateCategories(request));
     }
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LogoSVG, ThemeIconButton } from './SharedUI';
+import { LogoSVG, ThemeIconButton, SkeletonCardGrid, SkeletonDetailView } from './SharedUI';
 import { api } from '../api/client';
 import {
   formatINR,
@@ -303,7 +303,7 @@ const SERVICES = [
   { title: 'Custom Glass & Aluminium Work', desc: 'Bespoke architectural projects developed in close coordination with architects and contractors.' }
 ];
 
-export function HomePage({ state, onNavigate, onEnquireProduct }) {
+export function HomePage({ state, loading = false, onNavigate, onEnquireProduct }) {
   const s = state.settings || {};
   const featuredProducts = (state.products || []).filter((p) => p.status === 'Active' && p.featured).slice(0, 6);
   const allActiveProducts = (state.products || []).filter((p) => p.status === 'Active');
@@ -344,11 +344,11 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
               </p>
               <div className="hero-stat-grid">
                 <div className="hero-stat">
-                  <div className="hero-stat-val tabular-nums">{allActiveProducts.length}</div>
+                  <div className="hero-stat-val tabular-nums">{loading ? '—' : allActiveProducts.length}</div>
                   <div className="hero-stat-lbl">Active Product Lines</div>
                 </div>
                 <div className="hero-stat">
-                  <div className="hero-stat-val tabular-nums">{(state.projects || []).filter((p) => p.published).length}</div>
+                  <div className="hero-stat-val tabular-nums">{loading ? '—' : (state.projects || []).filter((p) => p.published).length}</div>
                   <div className="hero-stat-lbl">Published Projects</div>
                 </div>
                 <div className="hero-stat">
@@ -379,7 +379,9 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
             </div>
             <button className="btn btn-outline" onClick={() => onNavigate('products')}>View Full Catalogue &rarr;</button>
           </div>
-          {displayProducts.length === 0 ? (
+          {loading ? (
+            <SkeletonCardGrid count={3} />
+          ) : displayProducts.length === 0 ? (
             <div className="card" data-reveal>
               <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
                 <div className="fw-700 mb-8">No Products Published Yet</div>
@@ -406,7 +408,9 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
             </div>
             <button className="btn btn-primary" onClick={() => onNavigate('projects')}>View All Projects &rarr;</button>
           </div>
-          {featuredProjects.length === 0 ? (
+          {loading ? (
+            <SkeletonCardGrid count={3} />
+          ) : featuredProjects.length === 0 ? (
             <div className="card" data-reveal>
               <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
                 <div className="fw-700 mb-8">No Portfolio Projects Published Yet</div>
@@ -521,7 +525,7 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
   );
 }
 
-export function ProductsCataloguePage({ state, filters, setFilters, onNavigate, onGoBack, onEnquireProduct }) {
+export function ProductsCataloguePage({ state, loading = false, filters, setFilters, onNavigate, onGoBack, onEnquireProduct }) {
   const activeProducts = (state.products || []).filter((p) => p.status === 'Active');
   const mainCats = Object.keys(state.productCategories || {});
   const subCats = filters.mainCategory
@@ -648,7 +652,9 @@ export function ProductsCataloguePage({ state, filters, setFilters, onNavigate, 
           <span className="text-sm text-muted">Showing <strong>{filtered.length}</strong> active product(s)</span>
         </div>
 
-        {filtered.length ? (
+        {loading ? (
+          <SkeletonCardGrid count={6} />
+        ) : filtered.length ? (
           <div className="grid-3">
             {filtered.map((p) => (
               <ProductCard key={p.id} product={p} onNavigate={onNavigate} onEnquire={onEnquireProduct} />
@@ -657,8 +663,9 @@ export function ProductsCataloguePage({ state, filters, setFilters, onNavigate, 
         ) : (
           <div className="card">
             <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
-              <div className="fw-700 mb-8">No products matched your filters</div>
-              <button className="btn btn-outline btn-sm" onClick={resetFilters}>Clear Filters</button>
+              <div className="fw-700 mb-8">No products found</div>
+              <p className="text-sm text-muted mb-16">{activeProducts.length === 0 ? 'Products published in the Admin Portal will appear here.' : 'No active products matched your selected filters.'}</p>
+              {activeProducts.length > 0 && <button className="btn btn-outline btn-sm" onClick={resetFilters}>Clear Filters</button>}
             </div>
           </div>
         )}
@@ -667,11 +674,27 @@ export function ProductsCataloguePage({ state, filters, setFilters, onNavigate, 
   );
 }
 
-export function ProductDetailPage({ state, productId, onNavigate, onGoBack, onEnquireProduct, onOpenLightbox }) {
+export function ProductDetailPage({ state, loading = false, productId, onNavigate, onGoBack, onEnquireProduct, onOpenLightbox }) {
   const p = (state.products || []).find((item) => item.id === productId) || (state.products || [])[0];
   const [selThick, setSelThick] = useState((p && (p.defaultThickness || (p.thicknesses && p.thicknesses[0]?.label))) || '');
 
-  if (!p) return <div className="container section">Product not found.</div>;
+  if (loading && !p) return <SkeletonDetailView />;
+  if (!p) {
+    return (
+      <section className="section-sm">
+        <div className="container">
+          <button className="btn btn-outline btn-sm mb-16" onClick={() => onGoBack('products')}>&larr; Back</button>
+          <div className="card">
+            <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
+              <div className="fw-700 mb-8">Product Not Found</div>
+              <p className="text-sm text-muted mb-16">This product has not been published yet or may have been removed.</p>
+              <button className="btn btn-primary btn-sm" onClick={() => onNavigate('products')}>Browse Catalogue</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   const activeThick = (p.thicknesses || []).some((t) => t.label === selThick)
     ? selThick
     : (p.defaultThickness || (p.thicknesses && p.thicknesses[0]?.label) || '');
@@ -783,7 +806,7 @@ export function ProductDetailPage({ state, productId, onNavigate, onGoBack, onEn
   );
 }
 
-export function ProjectsGalleryPage({ state, filters, setFilters, onNavigate, onGoBack }) {
+export function ProjectsGalleryPage({ state, loading = false, filters, setFilters, onNavigate, onGoBack }) {
   const publishedProjects = (state.projects || [])
     .filter((p) => p.published)
     .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
@@ -882,15 +905,17 @@ export function ProjectsGalleryPage({ state, filters, setFilters, onNavigate, on
           </div>
         </div>
 
-        {filtered.length ? (
+        {loading ? (
+          <SkeletonCardGrid count={6} />
+        ) : filtered.length ? (
           <div className="grid-3">
             {filtered.map((prj) => <ProjectCard key={prj.id} project={prj} onNavigate={onNavigate} />)}
           </div>
         ) : (
           <div className="card">
             <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
-              <div className="fw-700 mb-8">No published projects match the selected filters</div>
-              <button className="btn btn-outline btn-sm" onClick={resetFilters}>Show All Published Projects</button>
+              <div className="fw-700 mb-8">{publishedProjects.length === 0 ? 'No portfolio projects published yet' : 'No published projects match the selected filters'}</div>
+              {publishedProjects.length > 0 && <button className="btn btn-outline btn-sm" onClick={resetFilters}>Show All Published Projects</button>}
             </div>
           </div>
         )}
@@ -899,12 +924,28 @@ export function ProjectsGalleryPage({ state, filters, setFilters, onNavigate, on
   );
 }
 
-export function ProjectDetailPage({ state, projectId, onNavigate, onGoBack, onContactSimilar, onOpenLightbox }) {
+export function ProjectDetailPage({ state, loading = false, projectId, onNavigate, onGoBack, onContactSimilar, onOpenLightbox }) {
   const published = (state.projects || []).filter((p) => p.published);
   const prj = published.find((p) => p.id === projectId) || published[0];
   const [imgIdx, setImgIdx] = useState(0);
 
-  if (!prj) return <div className="container section">Project not found or not published.</div>;
+  if (loading && !prj) return <SkeletonDetailView />;
+  if (!prj) {
+    return (
+      <section className="section-sm">
+        <div className="container">
+          <button className="btn btn-outline btn-sm mb-16" onClick={() => onGoBack('projects')}>&larr; Back</button>
+          <div className="card">
+            <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
+              <div className="fw-700 mb-8">Project Not Found</div>
+              <p className="text-sm text-muted mb-16">This portfolio project is not published or does not exist.</p>
+              <button className="btn btn-primary btn-sm" onClick={() => onNavigate('projects')}>View Portfolio</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
   const imgs = prj.images && prj.images.length ? prj.images : [IMG.projOffice];
   const safeIdx = Math.min(imgIdx, imgs.length - 1);
   const related = published.filter((p) => p.id !== prj.id).slice(0, 3);

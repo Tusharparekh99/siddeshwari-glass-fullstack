@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { StatusBadge } from './SharedUI';
+import { StatusBadge, SkeletonTable, EmptyTableRow } from './SharedUI';
 import { api } from '../api/client';
 import { getProductThicknessPrice, formatINR, IMG } from '../utils/calculations';
 
 // ===========================================================================
 // SCREEN 16 & 17: PRODUCT MANAGEMENT & ADD/EDIT PRODUCT FORM
 // ===========================================================================
-export function AdminProductsPage({ state, setState, onEditProduct, onNavigate, showToast }) {
+export function AdminProductsPage({ state, loading = false, setState, onEditProduct, onNavigate, showToast }) {
   const [search, setSearch] = useState('');
   const [cat, setCat] = useState('');
 
@@ -56,6 +56,9 @@ export function AdminProductsPage({ state, setState, onEditProduct, onNavigate, 
         </div>
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={6} />
+      ) : (
       <div className="card">
         <div className="table-wrap">
           <table className="data-table">
@@ -63,7 +66,15 @@ export function AdminProductsPage({ state, setState, onEditProduct, onNavigate, 
               <tr><th>Product</th><th>Category &amp; Subcategory</th><th>Thicknesses / Sizes</th><th>Base Rate</th><th>Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {filtered.map((p) => (
+              {filtered.length === 0 ? (
+                <EmptyTableRow
+                  colSpan={6}
+                  title="No Products Found"
+                  message="Add Glass Products or Aluminium Sections to display them in your catalogue and calculators."
+                  actionLabel="+ Add Glass Product"
+                  onAction={() => onEditProduct(null, 'Glass Products')}
+                />
+              ) : filtered.map((p) => (
                 <tr key={p.id}>
                   <td>
                     <div className="flex-gap">
@@ -96,6 +107,7 @@ export function AdminProductsPage({ state, setState, onEditProduct, onNavigate, 
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }
@@ -269,7 +281,7 @@ export function AdminProductFormPage({ state, setState, productDraft, onDone, sh
 // ===========================================================================
 // SCREEN 18 & 19: PROJECT PORTFOLIO MANAGEMENT & MULTI-IMAGE FORM
 // ===========================================================================
-export function AdminProjectsPage({ state, setState, onEditProject, onNavigate, showToast }) {
+export function AdminProjectsPage({ state, loading = false, setState, onEditProject, onNavigate, showToast }) {
   const [search, setSearch] = useState('');
   const projects = [...(state.projects || [])]
     .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0))
@@ -326,6 +338,9 @@ export function AdminProjectsPage({ state, setState, onEditProject, onNavigate, 
         </div>
       </div>
 
+      {loading ? (
+        <SkeletonTable rows={5} cols={6} />
+      ) : (
       <div className="card">
         <div className="table-wrap">
           <table className="data-table">
@@ -333,7 +348,15 @@ export function AdminProjectsPage({ state, setState, onEditProject, onNavigate, 
               <tr><th>Order</th><th>Project</th><th>Category &amp; Type</th><th>Images</th><th>Visibility &amp; Status</th><th>Actions</th></tr>
             </thead>
             <tbody>
-              {projects.map((p) => {
+              {projects.length === 0 ? (
+                <EmptyTableRow
+                  colSpan={6}
+                  title="No Portfolio Projects Yet"
+                  message="Add completed Glass or Aluminium installations and publish them to the public gallery."
+                  actionLabel="+ Add New Project"
+                  onAction={() => onEditProject(null)}
+                />
+              ) : projects.map((p) => {
                 const thumb = (p.images && (p.images[p.primaryImageIndex || 0] || p.images[0])) || IMG.projOffice;
                 return (
                   <tr key={p.id}>
@@ -381,6 +404,7 @@ export function AdminProjectsPage({ state, setState, onEditProject, onNavigate, 
           </table>
         </div>
       </div>
+      )}
     </>
   );
 }

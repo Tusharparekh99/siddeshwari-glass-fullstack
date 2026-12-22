@@ -103,6 +103,8 @@ export default function App() {
   });
 
   const [state, setState] = useState(getInitialEmptyState);
+  const [publicLoading, setPublicLoading] = useState(true);
+  const [adminLoading, setAdminLoading] = useState(Boolean(getStoredToken()));
   const [adminAuthed, setAdminAuthed] = useState(Boolean(getStoredToken()));
   const [pendingAdminNav, setPendingAdminNav] = useState(null);
 
@@ -190,10 +192,13 @@ export default function App() {
         projects: pub.projects || prev.projects
       }));
     } catch (err) {
-      // Uses initial fallback showcase if backend is still starting up
+      // Backend unavailable or cold-starting; UI exits skeleton cleanly
+    } finally {
+      setPublicLoading(false);
     }
 
     if (getStoredToken()) {
+      setAdminLoading(true);
       try {
         const adm = await api.getAdminBootstrap();
         setState(adm);
@@ -203,7 +208,11 @@ export default function App() {
           setStoredToken('');
           setAdminAuthed(false);
         }
+      } finally {
+        setAdminLoading(false);
       }
+    } else {
+      setAdminLoading(false);
     }
   }, []);
 
@@ -269,6 +278,7 @@ export default function App() {
   const handleLoginSuccess = async (token, adminProfile) => {
     setStoredToken(token);
     setAdminAuthed(true);
+    setAdminLoading(true);
     try {
       const adm = await api.getAdminBootstrap();
       setState(adm);
@@ -277,6 +287,8 @@ export default function App() {
         setState((prev) => ({ ...prev, currentAdmin: adminProfile }));
       }
       showToast('Signed in, syncing data...', 'info');
+    } finally {
+      setAdminLoading(false);
     }
     const target = pendingAdminNav || { route: 'admin-dashboard', params: {} };
     setPendingAdminNav(null);
@@ -371,7 +383,7 @@ export default function App() {
     );
   } else if (isAdminRoute) {
     let adminBody = null;
-    if (route === 'admin-dashboard') adminBody = <AdminDashboardOverview state={state} onNavigate={navigate} />;
+    if (route === 'admin-dashboard') adminBody = <AdminDashboardOverview state={state} loading={adminLoading} onNavigate={navigate} />;
     else if (route === 'admin-glass-calculator' || route === 'glass-calculator') {
       adminBody = <GlassCalculatorView state={state} draft={glassDraft} setDraft={setGlassDraft} onGenerateQuotation={handleTransferCalcToQuote} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-aluminium-calculator' || route === 'aluminium-calculator') {
@@ -381,11 +393,11 @@ export default function App() {
     } else if (route === 'invoice-preview') {
       adminBody = <InvoicePreviewPage key={params.id || 'default'} state={state} invoiceId={params.id} setState={setState} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} onOpenPdf={setPdfData} showToast={showToast} />;
     } else if (route === 'admin-products') {
-      adminBody = <AdminProductsPage state={state} setState={setState} onEditProduct={(id, defaultMain) => { setProductDraft({ id, defaultMain }); navigate('admin-product-form'); }} onNavigate={navigate} showToast={showToast} />;
+      adminBody = <AdminProductsPage state={state} loading={adminLoading} setState={setState} onEditProduct={(id, defaultMain) => { setProductDraft({ id, defaultMain }); navigate('admin-product-form'); }} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-product-form') {
       adminBody = <AdminProductFormPage key={productDraft?.id || 'new-prod'} state={state} setState={setState} productDraft={productDraft} onDone={() => navigate('admin-products')} showToast={showToast} />;
     } else if (route === 'admin-projects') {
-      adminBody = <AdminProjectsPage state={state} setState={setState} onEditProject={(id) => { setProjectDraft({ id }); navigate('admin-project-form'); }} onNavigate={navigate} showToast={showToast} />;
+      adminBody = <AdminProjectsPage state={state} loading={adminLoading} setState={setState} onEditProject={(id) => { setProjectDraft({ id }); navigate('admin-project-form'); }} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-project-form') {
       adminBody = <AdminProjectFormPage key={projectDraft?.id || 'new-prj'} state={state} setState={setState} projectDraft={projectDraft} onDone={() => navigate('admin-projects')} showToast={showToast} />;
     } else if (route === 'admin-categories') {
@@ -394,6 +406,7 @@ export default function App() {
       adminBody = (
         <AdminCustomersPage
           state={state}
+          loading={adminLoading}
           onNavigate={navigate}
           onNewCustomer={() => { setCustomerDraftId(null); navigate('admin-customer-new'); }}
           onEditCustomer={(id) => { setCustomerDraftId(id); navigate('admin-customer-new'); }}
@@ -424,13 +437,13 @@ export default function App() {
         />
       );
     } else if (route === 'admin-enquiries') {
-      adminBody = <AdminEnquiriesPage state={state} setState={setState} onNavigate={navigate} showToast={showToast} />;
+      adminBody = <AdminEnquiriesPage state={state} loading={adminLoading} setState={setState} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-quotations') {
-      adminBody = <AdminQuotationsPage state={state} setState={setState} onLoadQuotation={handleLoadQuotationIntoDraft} onConvertQuotation={handleConvertQuotationById} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} onOpenPdf={setPdfData} showToast={showToast} />;
+      adminBody = <AdminQuotationsPage state={state} loading={adminLoading} setState={setState} onLoadQuotation={handleLoadQuotationIntoDraft} onConvertQuotation={handleConvertQuotationById} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} onOpenPdf={setPdfData} showToast={showToast} />;
     } else if (route === 'admin-invoices') {
-      adminBody = <AdminInvoicesPage state={state} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} />;
+      adminBody = <AdminInvoicesPage state={state} loading={adminLoading} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} />;
     } else if (route === 'admin-payments') {
-      adminBody = <AdminPaymentsPage state={state} setState={setState} showToast={showToast} />;
+      adminBody = <AdminPaymentsPage state={state} loading={adminLoading} setState={setState} showToast={showToast} />;
     } else if (route === 'admin-pricing') {
       adminBody = <AdminPricingPage state={state} setState={setState} showToast={showToast} />;
     } else if (route === 'admin-settings') {
@@ -446,7 +459,7 @@ export default function App() {
     } else if (route === 'admin-guide') {
       adminBody = <AdminGuidePage onNavigate={navigate} onOpenWorkflowModal={() => setWorkflowModalOpen(true)} />;
     } else {
-      adminBody = <AdminDashboardOverview state={state} onNavigate={navigate} />;
+      adminBody = <AdminDashboardOverview state={state} loading={adminLoading} onNavigate={navigate} />;
     }
 
     content = (
@@ -474,19 +487,19 @@ export default function App() {
   } else {
     let publicBody = null;
     if (route === 'products') {
-      publicBody = <ProductsCataloguePage state={state} filters={catalogFilters} setFilters={setCatalogFilters} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} />;
+      publicBody = <ProductsCataloguePage state={state} loading={publicLoading} filters={catalogFilters} setFilters={setCatalogFilters} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} />;
     } else if (route === 'product-detail') {
-      publicBody = <ProductDetailPage key={params.id || 'default-prd'} state={state} productId={params.id} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
+      publicBody = <ProductDetailPage key={params.id || 'default-prd'} state={state} loading={publicLoading} productId={params.id} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
     } else if (route === 'projects') {
-      publicBody = <ProjectsGalleryPage state={state} filters={projectFilters} setFilters={setProjectFilters} onNavigate={navigate} onGoBack={goBack} />;
+      publicBody = <ProjectsGalleryPage state={state} loading={publicLoading} filters={projectFilters} setFilters={setProjectFilters} onNavigate={navigate} onGoBack={goBack} />;
     } else if (route === 'project-detail') {
-      publicBody = <ProjectDetailPage key={params.id || 'default-prj'} state={state} projectId={params.id} onNavigate={navigate} onGoBack={goBack} onContactSimilar={(name) => { setContactSubject(`Similar Work Enquiry: ${name}`); navigate('contact'); }} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
+      publicBody = <ProjectDetailPage key={params.id || 'default-prj'} state={state} loading={publicLoading} projectId={params.id} onNavigate={navigate} onGoBack={goBack} onContactSimilar={(name) => { setContactSubject(`Similar Work Enquiry: ${name}`); navigate('contact'); }} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
     } else if (route === 'about') {
       publicBody = <AboutPage settings={state.settings} onGoBack={goBack} />;
     } else if (route === 'contact') {
       publicBody = <ContactPage settings={state.settings} initialSubject={contactSubject} onGoBack={goBack} showToast={showToast} onEnquirySaved={(enq) => setState((prev) => ({ ...prev, enquiries: [enq, ...(prev.enquiries || [])] }))} />;
     } else {
-      publicBody = <HomePage state={state} onNavigate={navigate} onEnquireProduct={handleEnquireProduct} />;
+      publicBody = <HomePage state={state} loading={publicLoading} onNavigate={navigate} onEnquireProduct={handleEnquireProduct} />;
     }
 
     content = (
