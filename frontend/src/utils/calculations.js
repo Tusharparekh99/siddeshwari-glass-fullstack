@@ -212,3 +212,123 @@ export function getMailtoHref(rawEmail, subject = '', body = '') {
   if (body) params.push(`body=${encodeURIComponent(body)}`);
   return `mailto:${email}${params.length ? `?${params.join('&')}` : ''}`;
 }
+
+const EMAIL_TYPO_SUGGESTIONS = {
+  'gamil.com': 'gmail.com',
+  'gmial.com': 'gmail.com',
+  'gmal.com': 'gmail.com',
+  'gmai.com': 'gmail.com',
+  'gmaill.com': 'gmail.com',
+  'gmail.cm': 'gmail.com',
+  'gmail.co': 'gmail.com',
+  'gmail.con': 'gmail.com',
+  'gmail.om': 'gmail.com',
+  'gmail.cpm': 'gmail.com',
+  'yaho.com': 'yahoo.com',
+  'yahooo.com': 'yahoo.com',
+  'yhoo.com': 'yahoo.com',
+  'yahoo.cm': 'yahoo.com',
+  'yahoo.con': 'yahoo.com',
+  'yahoo.om': 'yahoo.com',
+  'ymil.com': 'ymail.com',
+  'ymial.com': 'ymail.com',
+  'ymail.cm': 'ymail.com',
+  'ymail.con': 'ymail.com',
+  'ymail.co': 'ymail.com',
+  'hotmal.com': 'hotmail.com',
+  'hotmai.com': 'hotmail.com',
+  'hotnail.com': 'hotmail.com',
+  'hotmail.cm': 'hotmail.com',
+  'hotmail.con': 'hotmail.com',
+  'outlok.com': 'outlook.com',
+  'outllok.com': 'outlook.com',
+  'outlook.cm': 'outlook.com',
+  'outlook.con': 'outlook.com',
+  'iclud.com': 'icloud.com',
+  'icoud.com': 'icloud.com',
+  'icloud.cm': 'icloud.com',
+  'rediffmal.com': 'rediffmail.com',
+  'redifmail.com': 'rediffmail.com'
+};
+
+/**
+ * Validates customer mobile numbers: rejects any letters/alphabets and ensures 10-15 digits.
+ */
+export function validateContactMobile(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return 'Mobile number is required.';
+  if (/[a-zA-Z\p{L}]/u.test(val)) {
+    return 'Mobile number must not contain any alphabets (letters). Enter digits only.';
+  }
+  if (/[^0-9+\-\s()]/.test(val)) {
+    return 'Mobile number can only include digits, spaces, +, or - (no special characters).';
+  }
+  const digits = val.replace(/\D/g, '');
+  if (digits.length < 10 || digits.length > 15) {
+    return 'Enter a valid 10 to 15 digit mobile number.';
+  }
+  if (/^0+$/.test(digits) || /^(\d)\1{9,}$/.test(digits)) {
+    return 'Please enter a valid reachable mobile number.';
+  }
+  return '';
+}
+
+/**
+ * Validates customer email addresses including well-known providers (@gmail.com, @yahoo.com, @ymail.com, etc.)
+ * and legitimate company domains, while catching malformed formats and common domain typos.
+ */
+export function validateContactEmail(raw) {
+  const val = String(raw || '').trim();
+  if (!val) return 'Email address is required.';
+  if (/\s/.test(val)) return 'Email address must not contain spaces.';
+
+  const parts = val.split('@');
+  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+    return 'Enter a valid email address (e.g. name@gmail.com, @yahoo.com, @ymail.com).';
+  }
+
+  const [localPart, rawDomain] = parts;
+  const domain = rawDomain.toLowerCase();
+
+  if (localPart.includes('..') || !/^[a-zA-Z0-9](?:[a-zA-Z0-9._%+-]*[a-zA-Z0-9])?$/.test(localPart)) {
+    return 'Enter a valid email username before @.';
+  }
+
+  if (EMAIL_TYPO_SUGGESTIONS[domain]) {
+    return `Invalid email domain "@${domain}". Did you mean "@${EMAIL_TYPO_SUGGESTIONS[domain]}"?`;
+  }
+
+  if (domain.includes('..') || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,12}$/.test(domain)) {
+    return 'Enter a valid email address with a complete domain (e.g. @gmail.com, @yahoo.com, @ymail.com).';
+  }
+
+  const tld = domain.slice(domain.lastIndexOf('.') + 1);
+  if (tld.length < 2) {
+    return 'Email domain must end with a valid extension (e.g. .com, .in, .org).';
+  }
+
+  return '';
+}
+
+export const SALES_RANGE_OPTIONS = [
+  { key: '2m', label: '2M', title: 'Last 2 Months Billing', shortTitle: '2M', months: 2 },
+  { key: '3m', label: '3M', title: 'Last 3 Months Billing', shortTitle: '3M', months: 3 },
+  { key: '4m', label: '4M', title: 'Last 4 Months Billing', shortTitle: '4M', months: 4 },
+  { key: '5m', label: '5M', title: 'Last 5 Months Billing', shortTitle: '5M', months: 5 },
+  { key: '6m', label: '6M', title: 'Last 6 Months Billing', shortTitle: '6M', months: 6 },
+  { key: '7m', label: '7M', title: 'Last 7 Months Billing', shortTitle: '7M', months: 7 },
+  { key: '8m', label: '8M', title: 'Last 8 Months Billing', shortTitle: '8M', months: 8 },
+  { key: '9m', label: '9M', title: 'Last 9 Months Billing', shortTitle: '9M', months: 9 },
+  { key: '10m', label: '10M', title: 'Last 10 Months Billing', shortTitle: '10M', months: 10 },
+  { key: '11m', label: '11M', title: 'Last 11 Months Billing', shortTitle: '11M', months: 11 },
+  { key: '1y', label: '1Y', title: 'Last 1 Year Billing', shortTitle: '1Y', months: 12 },
+  { key: '2y', label: '2Y', title: 'Last 2 Years Billing', shortTitle: '2Y', months: 24 }
+];
+
+export function formatCompactINR(amount) {
+  const n = Math.round(Number(amount || 0));
+  if (n >= 10000000) return `₹${(n / 10000000).toFixed(1).replace(/\.0$/, '')}Cr`;
+  if (n >= 100000) return `₹${(n / 100000).toFixed(1).replace(/\.0$/, '')}L`;
+  if (n >= 1000) return `₹${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`;
+  return `₹${n}`;
+}

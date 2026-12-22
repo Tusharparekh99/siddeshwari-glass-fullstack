@@ -15,6 +15,8 @@ import {
   getInvoicePaymentSummary,
   getCustomerStats,
   formatINR,
+  formatCompactINR,
+  SALES_RANGE_OPTIONS,
   getWhatsAppHref,
   getMailtoHref,
   IMG
@@ -397,6 +399,401 @@ export function AdminShell({
 // ===========================================================================
 // SCREEN 15: ADMIN DASHBOARD OVERVIEW
 // ===========================================================================
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function buildMonotoneSplinePath(pts) {
+  if (!pts.length) return '';
+  if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+  if (pts.length === 2) return `M ${pts[0].x} ${pts[0].y} L ${pts[1].x} ${pts[1].y}`;
+
+  const n = pts.length;
+  const dx = [];
+  const slopes = [];
+  for (let i = 0; i < n - 1; i++) {
+    const h = pts[i + 1].x - pts[i].x || 1;
+    dx.push(h);
+    slopes.push((pts[i + 1].y - pts[i].y) / h);
+  }
+
+  const m = new Array(n).fill(0);
+  m[0] = slopes[0];
+  m[n - 1] = slopes[n - 2];
+  for (let i = 1; i < n - 1; i++) {
+    if (slopes[i - 1] * slopes[i] <= 0) {
+      m[i] = 0;
+    } else {
+      m[i] = (slopes[i - 1] + slopes[i]) / 2;
+    }
+  }
+
+  // Fritsch-Carlson clamping prevents overshoots/dips below baseline
+  for (let i = 0; i < n - 1; i++) {
+    if (Math.abs(slopes[i]) < 1e-6) {
+      m[i] = 0;
+      m[i + 1] = 0;
+    } else {
+      const a = m[i] / slopes[i];
+      const b = m[i + 1] / slopes[i];
+      const s = a * a + b * b;
+      if (s > 9) {
+        const tau = 3 / Math.sqrt(s);
+        m[i] = tau * a * slopes[i];
+        m[i + 1] = tau * b * slopes[i];
+      }
+    }
+  }
+
+  let d = `M ${pts[0].x.toFixed(2)} ${pts[0].y.toFixed(2)}`;
+  for (let i = 0; i < n - 1; i++) {
+    const h = dx[i];
+    const cp1x = pts[i].x + h / 3;
+    const cp1y = pts[i].y + (m[i] * h) / 3;
+    const cp2x = pts[i + 1].x - h / 3;
+    const cp2y = pts[i + 1].y - (m[i + 1] * h) / 3;
+    d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${pts[i + 1].x.toFixed(2)} ${pts[i + 1].y.toFixed(2)}`;
+  }
+  return d;
+}
+
+function getNiceChartMax(rawMax) {
+  if (rawMax <= 0) return 10000;
+  const pow = Math.pow(10, Math.floor(Math.log10(rawMax)));
+  const norm = rawMax / pow;
+  let step = 1;
+  if (norm <= 1.2) step = 1.2;
+  else if (norm <= 1.5) step = 1.5;
+  else if (norm <= 2) step = 2;
+  else if (norm <= 3) step = 3;
+  else if (norm <= 4) step = 4;
+  else if (norm <= 6) step = 6;
+  else if (norm <= 8) step = 8;
+  else step = 10;
+  return step * pow;
+}
+
+function SalesOverviewCard({ invoices }) {
+  const [rangeKey, setRangeKey] = useState('6m');
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const [maskAmount, setMaskAmount] = useState(false);
+
+  const rangeOpt = SALES_RANGE_OPTIONS.find((o) => o.key === rangeKey) || SALES_RANGE_OPTIONS[4];
+  const monthCount = rangeOpt.months;
+  const now = new Date();
+
+  const buildWindowSeries = (offsetMonths, count) =>
+    Array.from({ length: count }, (_, i) => {
+      const d = new Date(now.getFullYear(), now.getMonth() - offsetMonths - (count - 1 - i), 1);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const matched = invoices.filter((inv) => (inv.date || '').startsWith(key));
+      const amount = matched.reduce((s, inv) => s + computeDocumentTotals(inv).grandTotal, 0);
+      const yy = String(d.getFullYear()).slice(2);
+      const showYear = count >= 12 || d.getMonth() === 0;
+      return {
+        key,
+        month: MONTH_NAMES[d.getMonth()],
+        axisLabel: showYear ? `${MONTH_NAMES[d.getMonth()]} '${yy}` : MONTH_NAMES[d.getMonth()],
+        fullLabel: `${MONTH_NAMES[d.getMonth()]} ${d.getFullYear()}`,
+        amount: Math.round(amount),
+        count: matched.length
+      };
+    });
+
+  const monthlySales = buildWindowSeries(0, monthCount);
+  const prevWindowSales = buildWindowSeries(monthCount, monthCount);
+
+  const periodTotal = monthlySales.reduce((s, m) => s + m.amount, 0);
+  const prevPeriodTotal = prevWindowSales.reduce((s, m) => s + m.amount, 0);
+  const periodInvCount = monthlySales.reduce((s, m) => s + m.count, 0);
+  const currentMonthEntry = monthlySales[monthlySales.length - 1] || { amount: 0, fullLabel: '' };
+  const diffTotal = periodTotal - prevPeriodTotal;
+  const diffPct = prevPeriodTotal > 0 ? ((diffTotal / prevPeriodTotal) * 100) : null;
+
+  // Chart SVG dimensions
+  const svgW = 540;
+  const svgH = 216;
+  const padLeft = 10;
+  const padRight = 472;
+  const padTop = 36;
+  const padBottom = 184;
+  const plotW = padRight - padLeft;
+  const plotH = padBottom - padTop;
+
+  const rawMax = Math.max(...monthlySales.map((m) => m.amount), 0);
+  const niceMax = getNiceChartMax(rawMax);
+
+  const points = monthlySales.map((m, i) => {
+    const x = monthlySales.length === 1
+      ? padLeft + plotW / 2
+      : padLeft + (i / (monthlySales.length - 1)) * plotW;
+    const ratio = niceMax > 0 ? m.amount / niceMax : 0;
+    const y = padBottom - ratio * plotH;
+    return { ...m, x, y };
+  });
+
+  const linePath = buildMonotoneSplinePath(points);
+  const firstPt = points[0];
+  const lastPt = points[points.length - 1];
+  const areaPath = points.length
+    ? `${linePath} L ${lastPt.x.toFixed(2)} ${padBottom} L ${firstPt.x.toFixed(2)} ${padBottom} Z`
+    : '';
+
+  const yTicks = [1, 0.667, 0.333, 0].map((frac) => ({
+    y: padBottom - frac * plotH,
+    label: formatCompactINR(niceMax * frac)
+  }));
+
+  // Pick evenly spaced X labels so dense ranges (10M..2Y) never overlap
+  const maxLabels = 7;
+  const step = Math.max(1, Math.ceil((points.length - 1) / (maxLabels - 1)));
+  const xLabelIndices = new Set();
+  points.forEach((_, idx) => {
+    if (idx === 0 || idx === points.length - 1 || idx % step === 0) {
+      xLabelIndices.add(idx);
+    }
+  });
+  if (points.length > 2) {
+    const sorted = Array.from(xLabelIndices).sort((a, b) => a - b);
+    const secondLast = sorted[sorted.length - 2];
+    if (lastPt && points.length - 1 - secondLast < Math.max(1, Math.floor(step * 0.55))) {
+      xLabelIndices.delete(secondLast);
+    }
+  }
+
+  const activePoint = hoverIdx != null && points[hoverIdx] ? points[hoverIdx] : null;
+  const splitX = activePoint ? activePoint.x : svgW;
+
+  const updatePointerIndex = (clientX, rect) => {
+    if (!rect || !rect.width || !points.length) return;
+    const svgX = ((clientX - rect.left) / rect.width) * svgW;
+    let nearest = 0;
+    let minDist = Infinity;
+    points.forEach((pt, idx) => {
+      const dist = Math.abs(pt.x - svgX);
+      if (dist < minDist) {
+        minDist = dist;
+        nearest = idx;
+      }
+    });
+    setHoverIdx(nearest);
+  };
+
+  let tooltipAnchor = 'middle';
+  let tooltipX = activePoint ? activePoint.x : 0;
+  if (activePoint) {
+    if (activePoint.x < 105) {
+      tooltipAnchor = 'start';
+      tooltipX = Math.max(padLeft, activePoint.x - 4);
+    } else if (activePoint.x > padRight - 105) {
+      tooltipAnchor = 'end';
+      tooltipX = Math.min(padRight, activePoint.x + 4);
+    }
+  }
+
+  return (
+    <div className="card sales-overview-card">
+      <div className="sales-card-header">
+        <div className="sales-title-group">
+          <div className="sales-tab-title">
+            Sales Overview
+            <span className="sales-tab-underline" aria-hidden="true" />
+          </div>
+          <span className="sales-range-subtitle">{rangeOpt.title}</span>
+        </div>
+
+        <div className="sales-range-pills" role="tablist" aria-label="Sales Overview Timeframe">
+          {SALES_RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.key}
+              type="button"
+              role="tab"
+              aria-selected={rangeKey === opt.key}
+              className={`sales-range-btn${rangeKey === opt.key ? ' active' : ''}`}
+              onClick={() => {
+                setRangeKey(opt.key);
+                setHoverIdx(null);
+              }}
+              title={opt.title}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card-body sales-card-body">
+        <div className="sales-hero-block">
+          <div className="sales-hero-eyebrow">
+            Total Billing ({rangeOpt.shortTitle}) &bull; {periodInvCount} {periodInvCount === 1 ? 'Invoice' : 'Invoices'}
+          </div>
+          <div className="sales-hero-value-row">
+            <span className="sales-hero-value tabular-nums">
+              {maskAmount ? '₹••••••' : formatINR(periodTotal)}
+            </span>
+            <button
+              type="button"
+              className="sales-mask-btn"
+              onClick={() => setMaskAmount((v) => !v)}
+              aria-label={maskAmount ? 'Show billing amount' : 'Hide billing amount'}
+              title={maskAmount ? 'Show amount' : 'Hide amount'}
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                {maskAmount ? (
+                  <>
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                    <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                    <line x1="1" y1="1" x2="23" y2="23" />
+                  </>
+                )}
+              </svg>
+            </button>
+          </div>
+          <div className="sales-hero-meta">
+            <span className="text-xs text-muted">
+              Latest ({currentMonthEntry.fullLabel}):{' '}
+              <strong className="tabular-nums">{maskAmount ? '₹••••' : formatINR(currentMonthEntry.amount)}</strong>
+            </span>
+            {prevPeriodTotal > 0 ? (
+              <span className={`sales-delta tabular-nums ${diffTotal >= 0 ? 'is-up' : 'is-down'}`}>
+                {diffTotal >= 0 ? '+' : '−'}{maskAmount ? '₹••••' : formatINR(Math.abs(diffTotal))} ({diffPct >= 0 ? '+' : ''}{diffPct.toFixed(1)}%) vs prev {rangeOpt.shortTitle}
+              </span>
+            ) : (
+              <span className="sales-delta is-up tabular-nums">
+                {periodTotal > 0 ? 'Active Billing Window' : 'No Invoices in Window'}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="sales-chart-wrap">
+          <svg
+            viewBox={`0 0 ${svgW} ${svgH}`}
+            className="sales-chart-svg"
+            role="img"
+            aria-label={`Sales overview spline chart for ${rangeOpt.title}`}
+            onMouseMove={(e) => updatePointerIndex(e.clientX, e.currentTarget.getBoundingClientRect())}
+            onMouseLeave={() => setHoverIdx(null)}
+            onTouchStart={(e) => {
+              if (e.touches && e.touches[0]) updatePointerIndex(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
+            }}
+            onTouchMove={(e) => {
+              if (e.touches && e.touches[0]) updatePointerIndex(e.touches[0].clientX, e.currentTarget.getBoundingClientRect());
+            }}
+          >
+            <defs>
+              <linearGradient id="salesAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#4A74C9" stopOpacity="0.24" />
+                <stop offset="100%" stopColor="#4A74C9" stopOpacity="0.02" />
+              </linearGradient>
+              <pattern id="salesDotPattern" width="6" height="6" patternUnits="userSpaceOnUse">
+                <circle cx="1.5" cy="1.5" r="0.85" fill="#4A74C9" fillOpacity="0.24" />
+              </pattern>
+              <clipPath id="salesActiveClip">
+                <rect x="0" y="0" width={splitX} height={svgH} />
+              </clipPath>
+              <clipPath id="salesTrailingClip">
+                <rect x={splitX} y="0" width={svgW - splitX} height={svgH} />
+              </clipPath>
+            </defs>
+
+            {/* Horizontal reference grid + Right-aligned Y-Axis labels */}
+            {yTicks.map((t, idx) => (
+              <g key={idx}>
+                <line
+                  x1={padLeft}
+                  y1={t.y}
+                  x2={padRight}
+                  y2={t.y}
+                  className="sales-grid-line"
+                />
+                <text x={svgW - 4} y={t.y + 3.5} textAnchor="end" className="sales-y-label tabular-nums">
+                  {maskAmount ? '••' : t.label}
+                </text>
+              </g>
+            ))}
+
+            {/* Dotted + gradient area under curve up to active crosshair (or full curve at rest) */}
+            {areaPath && (
+              <g clipPath="url(#salesActiveClip)">
+                <path d={areaPath} fill="url(#salesAreaGrad)" />
+                <path d={areaPath} fill="url(#salesDotPattern)" />
+              </g>
+            )}
+
+            {/* Trailing faded curve to the right of cursor */}
+            {linePath && activePoint && (
+              <path
+                d={linePath}
+                fill="none"
+                className="sales-line-trailing"
+                strokeWidth="2.1"
+                strokeLinecap="round"
+                clipPath="url(#salesTrailingClip)"
+              />
+            )}
+
+            {/* Active crisp blue spline curve */}
+            {linePath && (
+              <path
+                d={linePath}
+                fill="none"
+                className="sales-line-active"
+                strokeWidth="2.4"
+                strokeLinecap="round"
+                clipPath="url(#salesActiveClip)"
+              />
+            )}
+
+            {/* Resting endpoint dot when not actively hovering */}
+            {!activePoint && lastPt && (
+              <circle cx={lastPt.x} cy={lastPt.y} r="4" className="sales-focus-dot" />
+            )}
+
+            {/* Interactive vertical crosshair + value/month floating label */}
+            {activePoint && (
+              <g className="sales-crosshair">
+                <line
+                  x1={activePoint.x}
+                  y1={padTop - 12}
+                  x2={activePoint.x}
+                  y2={padBottom}
+                  className="sales-crosshair-line"
+                />
+                <circle cx={activePoint.x} cy={activePoint.y} r="4.6" className="sales-focus-dot" />
+                <text x={tooltipX} y={19} textAnchor={tooltipAnchor} className="sales-tooltip-readout tabular-nums">
+                  <tspan className="sales-tooltip-val">
+                    {maskAmount ? '₹••••' : formatINR(activePoint.amount)}
+                  </tspan>
+                  <tspan className="sales-tooltip-date">  {activePoint.fullLabel}</tspan>
+                </text>
+              </g>
+            )}
+
+            {/* Bottom X-axis month labels */}
+            {points.map((pt, idx) =>
+              xLabelIndices.has(idx) ? (
+                <text
+                  key={pt.key}
+                  x={pt.x}
+                  y={204}
+                  textAnchor={idx === 0 ? 'start' : idx === points.length - 1 ? 'end' : 'middle'}
+                  className={`sales-x-label${activePoint && activePoint.key === pt.key ? ' is-active' : ''}`}
+                >
+                  {pt.axisLabel}
+                </text>
+              ) : null
+            )}
+          </svg>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function AdminDashboardOverview({ state, loading = false, error = '', onRetry, onNavigate }) {
   if (loading) return <SkeletonDashboard />;
   if (error && !(state.products || []).length && !(state.customers || []).length && !(state.quotations || []).length) {
@@ -428,18 +825,6 @@ export function AdminDashboardOverview({ state, loading = false, error = '', onR
     count: quotations.filter((q) => q.status === st).length
   }));
 
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const now = new Date();
-  const monthlySales = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (5 - i), 1);
-    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-    const amount = invoices
-      .filter((inv) => (inv.date || '').startsWith(key))
-      .reduce((s, inv) => s + computeDocumentTotals(inv).grandTotal, 0);
-    return { month: monthNames[d.getMonth()], amount: Math.round(amount) };
-  });
-  const maxSale = Math.max(...monthlySales.map((m) => m.amount), 1000);
-
   return (
     <>
       <div className="grid-4 mb-24">
@@ -460,35 +845,7 @@ export function AdminDashboardOverview({ state, loading = false, error = '', onR
       </div>
 
       <div className="grid-2 mb-24">
-        <div className="card">
-          <div className="card-header">
-            <h2 className="card-title">Sales Overview (Last 6 Months Billing)</h2>
-            <span className="badge badge-silver">INR</span>
-          </div>
-          <div className="card-body">
-            <svg viewBox="0 0 460 190" style={{ width: '100%', height: 190 }}>
-              <line x1="25" y1="150" x2="445" y2="150" className="chart-grid-line" strokeWidth="1" />
-              {monthlySales.map((m, idx) => {
-                const barH = Math.round((m.amount / maxSale) * 105);
-                const x = 42 + idx * 66;
-                const y = 150 - barH;
-                return (
-                  <g key={m.month}>
-                    <rect
-                      className={`chart-bar-rect ${idx === 5 ? 'chart-bar-curr' : 'chart-bar-prev'}`}
-                      x={x} y={y} width={36} height={barH} rx={4}
-                      style={{ animationDelay: `${0.12 + idx * 0.1}s` }}
-                    />
-                    <text className="chart-bar-val" x={x + 18} y={y - 6} fontSize="9.5" fontWeight="700" textAnchor="middle" style={{ animationDelay: `${0.38 + idx * 0.1}s` }}>
-                      ₹{Math.round(m.amount / 1000)}k
-                    </text>
-                    <text className="chart-axis-label" x={x + 18} y="168" fontSize="11" textAnchor="middle">{m.month}</text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
-        </div>
+        <SalesOverviewCard invoices={invoices} />
 
         <div className="card">
           <div className="card-header"><h2 className="card-title">Quotation &amp; Customer Statistics</h2></div>

@@ -1,13 +1,19 @@
 package com.siddeshwari.glass.dto;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 public class EnquiryDto {
     private String id;
     @NotBlank(message = "Customer name is required.")
     private String name;
     @NotBlank(message = "Mobile number is required.")
+    @Pattern(
+            regexp = "^[0-9+\\-\\s()]{10,20}$",
+            message = "Mobile number must not contain alphabets and must have 10 to 15 digits."
+    )
     private String mobile;
+    @NotBlank(message = "Email address is required.")
     private String email;
     private String subject;
     @NotBlank(message = "Message is required.")

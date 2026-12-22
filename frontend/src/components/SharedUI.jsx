@@ -503,45 +503,39 @@ export function PdfPrintModal({ data, onClose }) {
   );
 }
 
-export function EnquirySuccessModal({ open, customerName, companyName, onClose, onBackHome }) {
+const BURST_ANGLES = Array.from({ length: 14 }, (_, i) => Math.round((i * 360) / 14));
+
+export function EnquirySuccessModal({ open, onClose }) {
   useEscapeKey(open, onClose);
+
+  useEffect(() => {
+    if (!open || !onClose) return undefined;
+    const timer = setTimeout(onClose, 2600);
+    return () => clearTimeout(timer);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
     <div
       className="enquiry-success-backdrop no-print"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="enquiry-success-title"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+      role="status"
+      aria-live="polite"
+      aria-label="Enquiry submitted successfully"
+      onClick={onClose}
     >
-      <div className="enquiry-success-card">
-        <div className="checkmark-badge" aria-hidden="true">
-          <svg className="checkmark-svg" viewBox="0 0 36 36" fill="none">
-            <path
-              className="checkmark-path"
-              d="M8 18.5L15 25.5L28 11.5"
-              stroke="currentColor"
-              strokeWidth="3.6"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </div>
-        <div className="badge badge-success mb-12">Submitted</div>
-        <h2 id="enquiry-success-title" className="section-title mb-8" style={{ fontSize: '1.45rem' }}>
-          Enquiry Successfully Submitted
-        </h2>
-        <p className="text-sm text-secondary mb-24">
-          Thank you{customerName ? `, ${customerName}` : ''}! Your enquiry has been recorded and sent to{' '}
-          <strong>{companyName || 'Siddeshwari Glass & Aluminium Co.'}</strong>.
-        </p>
-        <div className="flex-gap" style={{ justifyContent: 'center' }}>
-          <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
-          {onBackHome && (
-            <button type="button" className="btn btn-outline" onClick={onBackHome}>Back to Home</button>
-          )}
-        </div>
+      <div className="check-burst-stage" aria-hidden="true">
+        <svg className="check-burst-svg" viewBox="0 0 140 140" fill="none">
+          <circle className="check-burst-ring" cx="70" cy="70" r="44" />
+          <g className="check-burst-particles">
+            {BURST_ANGLES.map((deg) => (
+              <g key={deg} transform={`translate(70 70) rotate(${deg})`}>
+                <circle className="check-burst-dot" cx="44" cy="0" r="4.4" />
+              </g>
+            ))}
+          </g>
+          <path className="check-burst-tick" d="M 45 71 L 62 88 L 96 51" />
+        </svg>
       </div>
     </div>
   );

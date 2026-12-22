@@ -1,18 +1,26 @@
 package com.siddeshwari.glass;
 
+import com.siddeshwari.glass.dto.EnquiryDto;
 import com.siddeshwari.glass.dto.ForgotPasswordRequestDto;
 import com.siddeshwari.glass.dto.LoginRequestDto;
 import com.siddeshwari.glass.dto.LoginResponseDto;
 import com.siddeshwari.glass.dto.ProjectDto;
 import com.siddeshwari.glass.dto.UpdateAdminCredentialsDto;
+import com.siddeshwari.glass.exception.BadRequestException;
 import com.siddeshwari.glass.exception.DuplicateResourceException;
 import com.siddeshwari.glass.model.AdminUser;
+import com.siddeshwari.glass.model.Enquiry;
 import com.siddeshwari.glass.model.Project;
 import com.siddeshwari.glass.repository.AdminUserRepository;
+import com.siddeshwari.glass.repository.CompanySettingsRepository;
+import com.siddeshwari.glass.repository.EnquiryRepository;
 import com.siddeshwari.glass.repository.PasswordResetTokenRepository;
+import com.siddeshwari.glass.repository.ProductRepository;
+import com.siddeshwari.glass.repository.ProjectRepository;
 import com.siddeshwari.glass.security.TokenService;
 import com.siddeshwari.glass.service.EmailService;
 import com.siddeshwari.glass.service.impl.AuthServiceImpl;
+import com.siddeshwari.glass.service.impl.PublicPortalServiceImpl;
 import com.siddeshwari.glass.service.mapper.DtoMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -105,5 +113,46 @@ class BackendUnitTest {
         when(tokenRepo.findByAdminIdAndUsedFalse("ADM-02")).thenReturn(List.of());
         auth.requestPasswordReset(fp);
         verify(emailService, times(1)).sendPasswordResetOtp(eq("siddheshwariglass23@gmail.com"), eq("Siddeshwari Admin"), anyString());
+    }
+
+    @Test
+    void enquiryValidationRejectsLettersInMobileAndInvalidEmails() {
+        CompanySettingsRepository settingsRepo = Mockito.mock(CompanySettingsRepository.class);
+        ProductRepository productRepo = Mockito.mock(ProductRepository.class);
+        ProjectRepository projectRepo = Mockito.mock(ProjectRepository.class);
+        EnquiryRepository enquiryRepo = Mockito.mock(EnquiryRepository.class);
+        EmailService emailService = Mockito.mock(EmailService.class);
+        when(enquiryRepo.save(any(Enquiry.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(settingsRepo.findById("DEFAULT")).thenReturn(Optional.empty());
+
+        PublicPortalServiceImpl service = new PublicPortalServiceImpl(
+                settingsRepo, productRepo, projectRepo, enquiryRepo, emailService
+        );
+
+        EnquiryDto badMobile = new EnquiryDto();
+        badMobile.setName("Rohan Patel");
+        badMobile.setMobile("98765abc10");
+        badMobile.setEmail("rohan@gmail.com");
+        badMobile.setSubject("Shower Partition");
+        badMobile.setMessage("Need 10mm toughened glass quote.");
+        assertThrows(BadRequestException.class, () -> service.submitEnquiry(badMobile));
+
+        EnquiryDto typoEmail = new EnquiryDto();
+        typoEmail.setName("Rohan Patel");
+        typoEmail.setMobile("9876543210");
+        typoEmail.setEmail("rohan@gamil.com");
+        typoEmail.setSubject("Shower Partition");
+        typoEmail.setMessage("Need 10mm toughened glass quote.");
+        assertThrows(BadRequestException.class, () -> service.submitEnquiry(typoEmail));
+
+        EnquiryDto validYmail = new EnquiryDto();
+        validYmail.setName("Rohan Patel");
+        validYmail.setMobile("+91 98765 43210");
+        validYmail.setEmail("rohan@ymail.com");
+        validYmail.setSubject("Shower Partition");
+        validYmail.setMessage("Need 10mm toughened glass quote.");
+        EnquiryDto saved = service.submitEnquiry(validYmail);
+        assertEquals("rohan@ymail.com", saved.getEmail());
+        assertEquals("+91 98765 43210", saved.getMobile());
     }
 }

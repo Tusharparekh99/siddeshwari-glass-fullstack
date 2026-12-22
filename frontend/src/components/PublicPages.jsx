@@ -16,7 +16,9 @@ import {
   getWhatsAppHref,
   getMailtoHref,
   PUBLIC_DEFAULT_EMAIL,
-  IMG
+  IMG,
+  validateContactMobile,
+  validateContactEmail
 } from '../utils/calculations';
 
 function BusinessHoursLines({ raw }) {
@@ -1174,12 +1176,47 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState(initialSubject || '');
   const [message, setMessage] = useState('');
+  const [touched, setTouched] = useState({});
+  const [submittedOnce, setSubmittedOnce] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submittedName, setSubmittedName] = useState('');
   const [successModalOpen, setSuccessModalOpen] = useState(false);
 
   const waUrl = getWhatsAppHref(settings.whatsapp, 'Hello, I would like to discuss a Glass & Aluminium requirement.');
   const mailUrl = getMailtoHref(settings.email, 'Project Enquiry — Siddeshwari Glass & Aluminium Co.');
+
+  const getFieldError = (field, val) => {
+    const v = String(val || '').trim();
+    if (field === 'name') {
+      if (!v) return 'Customer name is required.';
+      if (v.length < 2) return 'Enter at least 2 characters for customer name.';
+      return '';
+    }
+    if (field === 'mobile') return validateContactMobile(val);
+    if (field === 'email') return validateContactEmail(val);
+    if (field === 'subject') {
+      if (!v) return 'Subject is required.';
+      if (v.length < 3) return 'Enter a brief subject (at least 3 characters).';
+      return '';
+    }
+    if (field === 'message') {
+      if (!v) return 'Message is required.';
+      if (v.length < 5) return 'Please describe your requirement (at least 5 characters).';
+      return '';
+    }
+    return '';
+  };
+
+  const errors = {
+    name: getFieldError('name', name),
+    mobile: getFieldError('mobile', mobile),
+    email: getFieldError('email', email),
+    subject: getFieldError('subject', subject),
+    message: getFieldError('message', message)
+  };
+
+  const showError = (field) => Boolean((touched[field] || submittedOnce) && errors[field]);
+  const markTouched = (field) => setTouched((prev) => (prev[field] ? prev : { ...prev, [field]: true }));
 
   const formMessageParts = [];
   if (name.trim()) formMessageParts.push(`Name: ${name.trim()}`);
@@ -1194,6 +1231,13 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmittedOnce(true);
+
+    if (Object.values(errors).some(Boolean)) {
+      showToast('Please fix the highlighted fields before submitting.', 'error');
+      return;
+    }
+
     setSubmitting(true);
     const trimmed = {
       name: name.trim(),
@@ -1212,6 +1256,8 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       setEmail('');
       setSubject('');
       setMessage('');
+      setTouched({});
+      setSubmittedOnce(false);
       setSuccessModalOpen(true);
     } catch (err) {
       showToast(err.message || 'Could not send enquiry right now.', 'error');
@@ -1238,27 +1284,76 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
           <div className="card">
             <div className="card-header"><h2 className="card-title">Send an Enquiry</h2></div>
             <div className="card-body">
-              <form onSubmit={handleSubmit}>
+              <form onSubmit={handleSubmit} noValidate>
                 <div className="form-grid">
                   <div className="form-group">
                     <label className="form-label">Customer Name <span className="req">*</span></label>
-                    <input className="form-control" required placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} />
+                    <input
+                      className={`form-control${showError('name') ? ' error' : ''}`}
+                      placeholder="Your full name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      onBlur={() => markTouched('name')}
+                      aria-invalid={showError('name')}
+                    />
+                    {showError('name') && <div className="field-error">{errors.name}</div>}
                   </div>
                   <div className="form-group">
                     <label className="form-label">Mobile Number <span className="req">*</span></label>
-                    <input className="form-control" required pattern="[0-9+\s-]{10,15}" placeholder="10-digit mobile number" value={mobile} onChange={(e) => setMobile(e.target.value)} />
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      className={`form-control${showError('mobile') ? ' error' : ''}`}
+                      placeholder="10-digit mobile number (digits only)"
+                      value={mobile}
+                      onChange={(e) => {
+                        const nextVal = e.target.value;
+                        setMobile(nextVal);
+                        if (/[a-zA-Z\p{L}]/u.test(nextVal)) markTouched('mobile');
+                      }}
+                      onBlur={() => markTouched('mobile')}
+                      aria-invalid={showError('mobile')}
+                    />
+                    {showError('mobile') && <div className="field-error">{errors.mobile}</div>}
                   </div>
                   <div className="form-group full">
                     <label className="form-label">Email Address <span className="req">*</span></label>
-                    <input type="email" className="form-control" required placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+                    <input
+                      type="email"
+                      inputMode="email"
+                      className={`form-control${showError('email') ? ' error' : ''}`}
+                      placeholder="name@gmail.com, @yahoo.com, @ymail.com"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      onBlur={() => markTouched('email')}
+                      aria-invalid={showError('email')}
+                    />
+                    {showError('email') && <div className="field-error">{errors.email}</div>}
                   </div>
                   <div className="form-group full">
                     <label className="form-label">Subject <span className="req">*</span></label>
-                    <input className="form-control" required placeholder="E.g. Office Glass Partition / Sliding Window" value={subject} onChange={(e) => setSubject(e.target.value)} />
+                    <input
+                      className={`form-control${showError('subject') ? ' error' : ''}`}
+                      placeholder="E.g. Office Glass Partition / Sliding Window"
+                      value={subject}
+                      onChange={(e) => setSubject(e.target.value)}
+                      onBlur={() => markTouched('subject')}
+                      aria-invalid={showError('subject')}
+                    />
+                    {showError('subject') && <div className="field-error">{errors.subject}</div>}
                   </div>
                   <div className="form-group full">
                     <label className="form-label">Message <span className="req">*</span></label>
-                    <textarea className="form-control" rows={4} required placeholder="Describe approximate dimensions, location, and timeline..." value={message} onChange={(e) => setMessage(e.target.value)} />
+                    <textarea
+                      className={`form-control${showError('message') ? ' error' : ''}`}
+                      rows={4}
+                      placeholder="Describe approximate dimensions, location, and timeline..."
+                      value={message}
+                      onChange={(e) => setMessage(e.target.value)}
+                      onBlur={() => markTouched('message')}
+                      aria-invalid={showError('message')}
+                    />
+                    {showError('message') && <div className="field-error">{errors.message}</div>}
                   </div>
                 </div>
                 <div className="flex-gap mt-16">
@@ -1304,13 +1399,7 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       </div>
       <EnquirySuccessModal
         open={successModalOpen}
-        customerName={submittedName}
-        companyName={settings.companyName}
         onClose={() => setSuccessModalOpen(false)}
-        onBackHome={() => {
-          setSuccessModalOpen(false);
-          onGoBack('home');
-        }}
       />
     </section>
   );
