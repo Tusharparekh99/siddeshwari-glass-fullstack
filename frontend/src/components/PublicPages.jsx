@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import emailjs from '@emailjs/browser';
 import { LogoSVG, ThemeIconButton, StatusBadge } from './SharedUI';
 import { api } from '../api/client';
 import {
@@ -1084,19 +1085,63 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
     : 'Hello, I would like to discuss a Glass & Aluminium requirement.';
   const directFormWaUrl = getWhatsAppHref(settings.whatsapp, directFormWaText);
 
+  const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || 'service_jijm2fu';
+  const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'template_1nlstbk';
+  const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || '-RYecWdKU3bG1zPNB';
+  const EMAILJS_TO_EMAIL = import.meta.env.VITE_EMAILJS_TO_EMAIL || 'shubhdhangar7067@gmail.com';
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    const trimmed = {
+      name: name.trim(),
+      mobile: mobile.trim(),
+      email: email.trim(),
+      subject: subject.trim(),
+      message: message.trim()
+    };
+
+    const templateParams = {
+      from_name: trimmed.name,
+      name: trimmed.name,
+      mobile: trimmed.mobile,
+      phone: trimmed.mobile,
+      user_email: trimmed.email,
+      email: trimmed.email,
+      reply_to: trimmed.email,
+      subject: trimmed.subject,
+      title: trimmed.subject,
+      message: `${trimmed.message}\n\nCustomer Email: ${trimmed.email}\nMobile: ${trimmed.mobile}`,
+      raw_message: trimmed.message,
+      to_email: EMAILJS_TO_EMAIL
+    };
+
     try {
-      const saved = await api.submitEnquiry({ name, mobile, email, subject, message });
-      if (onEnquirySaved) onEnquirySaved(saved);
-      setSubmittedName(name);
+      const [dbRes, emailRes] = await Promise.allSettled([
+        api.submitEnquiry(trimmed),
+        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, { publicKey: EMAILJS_PUBLIC_KEY })
+      ]);
+
+      if (dbRes.status === 'fulfilled' && onEnquirySaved) {
+        onEnquirySaved(dbRes.value);
+      }
+
+      if (emailRes.status === 'rejected' && dbRes.status === 'rejected') {
+        throw emailRes.reason || dbRes.reason || new Error('Could not send enquiry right now.');
+      }
+
+      setSubmittedName(trimmed.name);
       setName('');
       setMobile('');
       setEmail('');
       setSubject('');
       setMessage('');
-      showToast('Enquiry submitted and saved!', 'success');
+
+      if (emailRes.status === 'fulfilled') {
+        showToast('Enquiry email sent & recorded successfully!', 'success');
+      } else {
+        showToast('Enquiry saved to portal (EmailJS delivery failed — check EmailJS template).', 'info');
+      }
     } catch (err) {
       showToast(err.message || 'Could not send enquiry right now.', 'error');
     } finally {

@@ -26,12 +26,17 @@ public class EmailServiceImpl implements EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailServiceImpl.class);
     private static final String BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
+    private static final String EMAILJS_ENDPOINT = "https://api.emailjs.com/api/v1.0/email/send";
 
     private final JavaMailSender mailSender;
     private final String mailUsername;
     private final String webhookUrl;
     private final String webhookToken;
     private final String brevoApiKey;
+    private final String emailJsServiceId;
+    private final String emailJsTemplateId;
+    private final String emailJsPublicKey;
+    private final String emailJsPrivateKey;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
 
@@ -41,6 +46,10 @@ public class EmailServiceImpl implements EmailService {
             @Value("${app.mail.webhook-url:}") String webhookUrl,
             @Value("${app.mail.webhook-token:}") String webhookToken,
             @Value("${app.mail.brevo-api-key:}") String brevoApiKey,
+            @Value("${app.mail.emailjs.service-id:}") String emailJsServiceId,
+            @Value("${app.mail.emailjs.template-id:}") String emailJsTemplateId,
+            @Value("${app.mail.emailjs.public-key:}") String emailJsPublicKey,
+            @Value("${app.mail.emailjs.private-key:}") String emailJsPrivateKey,
             ObjectMapper objectMapper
     ) {
         this.mailSender = mailSender;
@@ -48,6 +57,10 @@ public class EmailServiceImpl implements EmailService {
         this.webhookUrl = trim(webhookUrl);
         this.webhookToken = trim(webhookToken);
         this.brevoApiKey = trim(brevoApiKey);
+        this.emailJsServiceId = trim(emailJsServiceId);
+        this.emailJsTemplateId = trim(emailJsTemplateId);
+        this.emailJsPublicKey = trim(emailJsPublicKey);
+        this.emailJsPrivateKey = trim(emailJsPrivateKey);
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(8))
@@ -62,7 +75,7 @@ public class EmailServiceImpl implements EmailService {
                 "Your one-time password reset code is: " + otpCode + "\n" +
                 "This code expires in 10 minutes. Do not share it with anyone.\n\n" +
                 "Regards,\nSiddeshwari Glass & Aluminium Admin Security";
-        boolean sent = sendEmail(toEmail, "", subject, body);
+        boolean sent = sendEmail(toEmail, "", subject, body, adminName, "-");
         if (!sent) {
             log.info("[PASSWORD RESET OTP] Admin: {} ({}) | OTP: {}", adminName, toEmail, otpCode);
         }
@@ -88,7 +101,16 @@ public class EmailServiceImpl implements EmailService {
                 "Subject: " + enquiry.getSubject() + "\n\n" +
                 "Message:\n" + enquiry.getMessage() + "\n";
 
-        boolean sent = sendEmail(recipient, customerEmail, subject, body);
+        // Contact Us UI sends enquiry emails directly via @emailjs/browser when only EmailJS is configured,
+        // so we skip duplicate backend EmailJS dispatch for enquiries unless Webhook/Brevo/SMTP is configured.
+        boolean sent = false;
+        if (!webhookUrl.isEmpty()) {
+            sent = sendViaWebhook(recipient, customerEmail, subject, body);
+        } else if (!brevoApiKey.isEmpty()) {
+            sent = sendViaBrevo(recipient, customerEmail, subject, body);
+        } else if (mailSender != null && !mailUsername.isEmpty()) {
+            sent = sendViaSmtp(recipient, customerEmail, subject, body);
+        }
         if (!sent) {
             log.info("[NEW ENQUIRY SAVED] {} | {} | {} | {} | {}",
                     enquiry.getId(), enquiry.getName(), enquiry.getMobile(), enquiry.getSubject(), enquiry.getMessage());
@@ -96,7 +118,7 @@ public class EmailServiceImpl implements EmailService {
         return sent;
     }
 
-    private boolean sendEmail(String to, String replyTo, String subject, String body) {
+    private boolean sendEmail(String to, String replyTo, String subject, String body, String senderName, String mobile) {
         if (to == null || to.isBlank()) {
             return false;
         }
@@ -106,7 +128,51 @@ public class EmailServiceImpl implements EmailService {
         if (!brevoApiKey.isEmpty()) {
             return sendViaBrevo(to.trim(), replyTo, subject, body);
         }
+        if (!emailJsPrivateKey.isEmpty() && !emailJsServiceId.isEmpty() && !emailJsTemplateId.isEmpty() && !emailJsPublicKey.isEmpty()) {
+            return sendViaEmailJs(to.trim(), replyTo, subject, body, senderName, mobile);
+        }
         return sendViaSmtp(to.trim(), replyTo, subject, body);
+    }
+
+    private boolean sendViaEmailJs(String to, String replyTo, String subject, String body, String senderName, String mobile) {
+        try {
+            Map<String, Object> templateParams = new LinkedHashMap<>();
+            templateParams.put("to_email", to);
+            templateParams.put("from_name", senderName != null ? senderName : "Siddeshwari Portal");
+            templateParams.put("name", senderName != null ? senderName : "Siddeshwari Portal");
+            templateParams.put("mobile", mobile != null ? mobile : "-");
+            templateParams.put("user_email", replyTo != null && !replyTo.isBlank() ? replyTo : to);
+            templateParams.put("email", replyTo != null && !replyTo.isBlank() ? replyTo : to);
+            templateParams.put("reply_to", replyTo != null && !replyTo.isBlank() ? replyTo : to);
+            templateParams.put("subject", subject);
+            templateParams.put("title", subject);
+            templateParams.put("message", body);
+
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("service_id", emailJsServiceId);
+            payload.put("template_id", emailJsTemplateId);
+            payload.put("user_id", emailJsPublicKey);
+            payload.put("accessToken", emailJsPrivateKey);
+            payload.put("template_params", templateParams);
+
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create(EMAILJS_ENDPOINT))
+                    .timeout(Duration.ofSeconds(10))
+                    .header("Content-Type", "application/json")
+                    .header("Origin", "https://siddeshwari-glass-aluminum.vercel.app")
+                    .POST(HttpRequest.BodyPublishers.ofString(objectMapper.writeValueAsString(payload)))
+                    .build();
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                log.info("Email dispatched via EmailJS HTTPS API to {} ({})", to, subject);
+                return true;
+            }
+            log.warn("EmailJS API returned HTTP {}: {}", res.statusCode(), res.body());
+            return false;
+        } catch (Exception ex) {
+            log.warn("EmailJS dispatch failed: {}", ex.getMessage());
+            return false;
+        }
     }
 
     private boolean sendViaWebhook(String to, String replyTo, String subject, String body) {
@@ -187,7 +253,7 @@ public class EmailServiceImpl implements EmailService {
             log.info("Email dispatched via SMTP from {} to {} ({})", mailUsername, to, subject);
             return true;
         } catch (Exception ex) {
-            log.warn("SMTP email dispatch failed (Render free tier blocks outbound SMTP ports 25/465/587; set MAIL_WEBHOOK_URL or BREVO_API_KEY instead): {}", ex.getMessage());
+            log.warn("SMTP email dispatch failed (Render free tier blocks outbound SMTP ports 25/465/587): {}", ex.getMessage());
             return false;
         }
     }
