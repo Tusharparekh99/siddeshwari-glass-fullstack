@@ -57,6 +57,9 @@ public class EmailServiceImpl implements EmailService {
                 .connectTimeout(Duration.ofSeconds(8))
                 .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
+        log.info("EmailService initialized | brevoConfigured={} | webhookConfigured={} | sender={}",
+                !this.brevoApiKey.isEmpty(), !this.webhookUrl.isEmpty(),
+                !this.mailUsername.isEmpty() ? this.mailUsername : "(company-settings fallback)");
     }
 
     @Override
@@ -92,6 +95,7 @@ public class EmailServiceImpl implements EmailService {
                 "Subject: " + enquiry.getSubject() + "\n\n" +
                 "Message:\n" + enquiry.getMessage() + "\n";
 
+        log.info("Dispatching enquiry {} email -> to={}, replyTo={}", enquiry.getId(), recipient, customerEmail);
         boolean sent = sendEmail(recipient, customerEmail, subject, body);
         if (!sent) {
             log.info("[NEW ENQUIRY SAVED] {} | {} | {} | {} | {}",
@@ -134,7 +138,8 @@ public class EmailServiceImpl implements EmailService {
                     .build();
             HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString());
             if (res.statusCode() >= 200 && res.statusCode() < 300) {
-                log.info("Email dispatched via Brevo HTTPS API from {} to {} ({})", senderEmail, to, subject);
+                log.info("Email dispatched via Brevo HTTPS API | from={} | to={} | replyTo={} | subject={} | response={}",
+                        senderEmail, to, (replyTo != null && !replyTo.isBlank()) ? replyTo : "-", subject, res.body());
                 return true;
             }
             log.warn("Brevo API returned HTTP {}: {}", res.statusCode(), res.body());
