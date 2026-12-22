@@ -1162,16 +1162,6 @@ export function AboutPage({ settings, onGoBack }) {
           </div>
         </div>
       </div>
-      <EnquirySuccessModal
-        open={successModalOpen}
-        customerName={submittedName}
-        companyName={settings.companyName}
-        onClose={() => setSuccessModalOpen(false)}
-        onBackHome={() => {
-          setSuccessModalOpen(false);
-          onGoBack('home');
-        }}
-      />
     </section>
   );
 }
