@@ -5,6 +5,9 @@ import {
   formatINR,
   getProductThicknessPrice,
   splitBusinessHours,
+  getWhatsAppHref,
+  getMailtoHref,
+  PUBLIC_DEFAULT_EMAIL,
   IMG
 } from '../utils/calculations';
 
@@ -30,7 +33,7 @@ export function PublicHeader({ activeRoute, settings, theme, onToggleTheme, onNa
     { id: 'contact', label: 'Contact Us' }
   ];
 
-  const waUrl = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent('Hello, I would like to enquire about Glass & Aluminium solutions.')}`;
+  const waUrl = getWhatsAppHref(settings.whatsapp, 'Hello, I would like to enquire about Glass & Aluminium solutions.');
   const effectiveNav = activeRoute === 'product-detail' ? 'products' : activeRoute === 'project-detail' ? 'projects' : activeRoute;
 
   return (
@@ -97,7 +100,9 @@ export function PublicHeader({ activeRoute, settings, theme, onToggleTheme, onNa
 }
 
 export function PublicFooter({ settings, onNavigate, onFilterProductsFromFooter }) {
-  const waUrl = `https://wa.me/${settings.whatsapp}`;
+  const waUrl = getWhatsAppHref(settings.whatsapp);
+  const mailUrl = getMailtoHref(settings.email, 'Enquiry for Siddeshwari Glass & Aluminium Co.');
+  const emailDisplay = settings.email || PUBLIC_DEFAULT_EMAIL;
   return (
     <footer className="site-footer no-print">
       <div className="container">
@@ -115,6 +120,7 @@ export function PublicFooter({ settings, onNavigate, onFilterProductsFromFooter 
             </p>
             <div className="mt-16 flex-gap">
               <a className="btn btn-whatsapp btn-sm" href={waUrl} target="_blank" rel="noopener noreferrer">WhatsApp Us</a>
+              <a className="btn btn-outline-light btn-sm" href={mailUrl}>Email Us</a>
               <button className="btn btn-outline-light btn-sm" onClick={() => onNavigate('admin-login')}>Admin Portal</button>
             </div>
           </div>
@@ -142,7 +148,9 @@ export function PublicFooter({ settings, onNavigate, onFilterProductsFromFooter 
             <div className="footer-heading">Contact Information</div>
             <p className="text-sm mb-8" style={{ color: '#CBD5E1' }}>{settings.address}</p>
             <p className="text-sm mb-8">Phone: <strong style={{ color: '#fff' }}>{settings.phone}</strong></p>
-            <p className="text-sm mb-8">Email: <strong style={{ color: '#fff' }}>{settings.email}</strong></p>
+            <p className="text-sm mb-8">
+              Email: <a href={mailUrl} style={{ color: '#fff', fontWeight: 700, textDecoration: 'underline' }}>{emailDisplay}</a>
+            </p>
             <p className="text-xs text-muted mb-12"><BusinessHoursLines raw={settings.businessHours} /></p>
             <div className="flex-gap">
               <a className="badge badge-silver" onClick={() => onNavigate('contact')}>LinkedIn</a>
@@ -354,7 +362,7 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
               </div>
               <div className="flex-gap mt-16">
                 <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={() => onNavigate('products')}>Browse Catalogue</button>
-                <a className="btn btn-whatsapp btn-sm" style={{ flex: 1 }} href={`https://wa.me/${s.whatsapp}`} target="_blank" rel="noopener noreferrer">WhatsApp Us</a>
+                <a className="btn btn-whatsapp btn-sm" style={{ flex: 1 }} href={getWhatsAppHref(s.whatsapp)} target="_blank" rel="noopener noreferrer">WhatsApp Us</a>
               </div>
             </div>
           </div>
@@ -485,12 +493,17 @@ export function HomePage({ state, onNavigate, onEnquireProduct }) {
                     </div>
                     <div>
                       <div className="text-xs fw-700 text-muted">EMAIL ADDRESS</div>
-                      <div className="text-sm fw-600 mt-8">{s.email || 'Update email in Admin Settings'}</div>
+                      <div className="text-sm fw-600 mt-8">
+                        <a href={getMailtoHref(s.email, 'Enquiry for Siddeshwari Glass & Aluminium Co.')} style={{ color: 'inherit', textDecoration: 'underline' }}>
+                          {s.email || PUBLIC_DEFAULT_EMAIL}
+                        </a>
+                      </div>
                     </div>
                   </div>
                   <div className="flex-gap mt-24">
                     <button className="btn btn-primary" onClick={() => onNavigate('contact')}>Send Enquiry</button>
-                    <a className="btn btn-whatsapp" href={`https://wa.me/${s.whatsapp || ''}`} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+                    <a className="btn btn-whatsapp" href={getWhatsAppHref(s.whatsapp)} target="_blank" rel="noopener noreferrer">Chat on WhatsApp</a>
+                    <a className="btn btn-outline" href={getMailtoHref(s.email, 'Enquiry for Siddeshwari Glass & Aluminium Co.')}>Email Us</a>
                   </div>
                 </div>
 
@@ -743,8 +756,11 @@ export function ProductDetailPage({ state, productId, onNavigate, onGoBack, onEn
 
                 <div className="flex-gap mt-24">
                   <button className="btn btn-primary btn-lg" onClick={() => onEnquireProduct(p.id)}>Request Custom Quote</button>
-                  <a className="btn btn-whatsapp btn-lg" href={`https://wa.me/${state.settings.whatsapp}?text=${waText}`} target="_blank" rel="noopener noreferrer">
+                  <a className="btn btn-whatsapp btn-lg" href={getWhatsAppHref(state.settings?.whatsapp, decodeURIComponent(waText))} target="_blank" rel="noopener noreferrer">
                     WhatsApp Enquiry
+                  </a>
+                  <a className="btn btn-outline btn-lg" href={getMailtoHref(state.settings?.email, `Product Enquiry: ${p.name}`)}>
+                    Email Enquiry
                   </a>
                 </div>
               </div>
@@ -1054,7 +1070,8 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
   const [submitting, setSubmitting] = useState(false);
   const [submittedName, setSubmittedName] = useState('');
 
-  const waUrl = `https://wa.me/${settings.whatsapp}?text=${encodeURIComponent('Hello, I would like to discuss a Glass & Aluminium requirement.')}`;
+  const waUrl = getWhatsAppHref(settings.whatsapp, 'Hello, I would like to discuss a Glass & Aluminium requirement.');
+  const mailUrl = getMailtoHref(settings.email, 'Project Enquiry — Siddeshwari Glass & Aluminium Co.');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -1138,9 +1155,17 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
                 <h3 className="card-title mb-16">Direct Contact Details</h3>
                 <div className="mb-12"><div className="text-xs text-muted fw-700">BUSINESS ADDRESS</div><div className="text-sm fw-600">{settings.address}</div></div>
                 <div className="mb-12"><div className="text-xs text-muted fw-700">MOBILE / PHONE</div><div className="text-sm fw-600">{settings.phone}</div></div>
-                <div className="mb-12"><div className="text-xs text-muted fw-700">EMAIL ADDRESS</div><div className="text-sm fw-600">{settings.email}</div></div>
+                <div className="mb-12">
+                  <div className="text-xs text-muted fw-700">EMAIL ADDRESS</div>
+                  <div className="text-sm fw-600">
+                    <a href={mailUrl} style={{ color: 'inherit', textDecoration: 'underline' }}>{settings.email || PUBLIC_DEFAULT_EMAIL}</a>
+                  </div>
+                </div>
                 <div className="mb-12"><div className="text-xs text-muted fw-700">BUSINESS HOURS</div><div className="text-sm fw-600" style={{ lineHeight: 1.55 }}><BusinessHoursLines raw={settings.businessHours} /></div></div>
-                <a className="btn btn-whatsapp btn-sm mt-8" href={waUrl} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>
+                <div className="flex-gap mt-8">
+                  <a className="btn btn-whatsapp btn-sm" href={waUrl} target="_blank" rel="noopener noreferrer">Message on WhatsApp</a>
+                  <a className="btn btn-outline btn-sm" href={mailUrl}>Email Directly</a>
+                </div>
               </div>
             </div>
 

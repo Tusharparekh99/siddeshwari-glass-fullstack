@@ -389,6 +389,7 @@ export default function App() {
             setQuotDraft((prev) => ({ ...prev, editingId: null, customerId: cid, items: [] }));
             navigate('admin-quotation-edit');
           }}
+          onOpenWhatsApp={setWhatsAppData}
         />
       );
     } else if (route === 'admin-customer-new') {

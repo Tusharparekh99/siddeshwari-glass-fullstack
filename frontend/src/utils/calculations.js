@@ -188,3 +188,27 @@ export function splitBusinessHours(raw) {
     .map((part) => part.trim().replace(/^Sun:\s*/i, 'Sun : '))
     .filter(Boolean);
 }
+
+export const PUBLIC_DEFAULT_WHATSAPP = '919723618807';
+export const PUBLIC_DEFAULT_EMAIL = 'siddheshwariglass23@gmail.com';
+
+export function formatWhatsAppDigits(raw, fallback = '') {
+  const digits = String(raw || '').replace(/\D/g, '');
+  if (!digits) return fallback;
+  if (digits.length === 10) return `91${digits}`;
+  return digits;
+}
+
+export function getWhatsAppHref(raw, text = '', fallback = PUBLIC_DEFAULT_WHATSAPP) {
+  const digits = formatWhatsAppDigits(raw, fallback);
+  const base = `https://wa.me/${digits}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
+}
+
+export function getMailtoHref(rawEmail, subject = '', body = '') {
+  const email = (rawEmail && String(rawEmail).trim()) || PUBLIC_DEFAULT_EMAIL;
+  const params = [];
+  if (subject) params.push(`subject=${encodeURIComponent(subject)}`);
+  if (body) params.push(`body=${encodeURIComponent(body)}`);
+  return `mailto:${email}${params.length ? `?${params.join('&')}` : ''}`;
+}

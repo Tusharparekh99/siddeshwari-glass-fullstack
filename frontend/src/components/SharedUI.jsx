@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { formatINR, IMG } from '../utils/calculations';
+import { formatINR, formatWhatsAppDigits, getWhatsAppHref, IMG } from '../utils/calculations';
 
 export function LogoSVG({ light = false }) {
   const stroke = light ? '#FFFFFF' : '#0F2744';
@@ -185,50 +185,66 @@ export function WhatsAppShareModal({ data, settings, onClose, showToast }) {
 
   useEffect(() => {
     if (!data) return;
-    const cleanPhone = String(data.customerPhone || '').replace(/\D/g, '');
-    const shareUrl = `https://docs.siddeshwariglassalu.demo/share/${encodeURIComponent(data.docNumber)}.pdf?token=demo94a2`;
-    setPhone(cleanPhone ? `+91 ${cleanPhone.slice(-10)}` : `+${settings.whatsapp}`);
-    setMsg(
-`Hello ${data.customerName || 'Sir/Madam'},
+    const customerDigits = formatWhatsAppDigits(data.customerPhone, '');
+    setPhone(customerDigits ? (customerDigits.length === 12 && customerDigits.startsWith('91') ? `+91 ${customerDigits.slice(2)}` : `+${customerDigits}`) : '');
 
-Greetings from *${settings.companyName}*!
-Please find your *${data.docType}* details below:
+    if (data.customMessage) {
+      setMsg(data.customMessage);
+      return;
+    }
 
-• ${data.docType} No: *${data.docNumber}*
-• Total Amount: *${formatINR(data.totalAmount)}* (Illustrative)
-• Summary: ${data.summaryText}
-
-Secure PDF Link:
-${shareUrl}
-
-Please let us know if you would like any revisions.
-Thank you!`
-    );
+    const lines = [
+      `Hello ${data.customerName || 'Sir/Madam'},`,
+      '',
+      `Greetings from *${settings?.companyName || 'Siddeshwari Glass & Aluminium Co.'}*!`,
+      `Please find your *${data.docType || 'Bill'}* details below:`,
+      ''
+    ];
+    if (data.docNumber) lines.push(`• ${data.docType || 'Document'} No: *${data.docNumber}*`);
+    if (data.totalAmount !== undefined && data.totalAmount !== null) lines.push(`• Total Amount: *${formatINR(data.totalAmount)}*`);
+    if (data.summaryText) lines.push(`• Summary: ${data.summaryText}`);
+    lines.push('', 'Please let us know if you need any further details or assistance.', 'Thank you!');
+    setMsg(lines.join('\n'));
   }, [data, settings]);
 
   if (!data) return null;
-  const digits = phone.replace(/\D/g, '');
-  const waHref = `https://wa.me/${digits || settings.whatsapp}?text=${encodeURIComponent(msg)}`;
+  const normalizedDigits = formatWhatsAppDigits(phone, '');
+  const hasValidRecipient = normalizedDigits.length >= 10;
+  const hasRegisteredPhone = Boolean(formatWhatsAppDigits(data.customerPhone, ''));
+  const waHref = hasValidRecipient ? getWhatsAppHref(normalizedDigits, msg, '') : '#';
 
   return (
     <div className="modal-backdrop open no-print" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="modal-dialog" role="dialog" aria-modal="true">
         <div className="modal-header">
-          <h3 className="card-title">Share {data.docType} on WhatsApp</h3>
+          <h3 className="card-title">Send {data.docType || 'Bill'} on WhatsApp</h3>
           <button className="modal-close-btn" onClick={onClose} aria-label="Close">&times;</button>
         </div>
         <div className="modal-body">
-          <div className="demo-banner mb-16">
-            <div>
-              <strong>Architecture Note:</strong> Standard WhatsApp links cannot attach local PDFs directly. Use a shareable HTTPS PDF link inside the pre-filled WhatsApp message.
+          {hasRegisteredPhone ? (
+            <div className="demo-banner mb-16" style={{ borderLeftColor: 'var(--success)', background: 'var(--success-bg)', color: 'var(--success)' }}>
+              <div>
+                <strong>Registered Customer Recipient:</strong> Sending directly to <strong>{data.customerName || 'Customer'}</strong> ({phone}).
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="demo-banner mb-16" style={{ borderLeftColor: 'var(--warning)', background: 'var(--warning-bg)', color: 'var(--warning)' }}>
+              <div>
+                <strong>No Customer Number Linked:</strong> Select or register this customer in Customer Management, or enter their 10-digit WhatsApp number below.
+              </div>
+            </div>
+          )}
           <div className="form-group mb-12">
-            <label className="form-label">Recipient WhatsApp Number</label>
-            <input className="form-control" value={phone} onChange={(e) => setPhone(e.target.value)} />
+            <label className="form-label">Registered Customer WhatsApp Number <span className="req">*</span></label>
+            <input
+              className="form-control"
+              placeholder="Enter customer 10-digit mobile / WhatsApp number"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+            />
           </div>
           <div className="form-group">
-            <label className="form-label">Pre-filled WhatsApp Message</label>
+            <label className="form-label">WhatsApp Bill / Message Preview</label>
             <textarea className="form-control" rows={9} value={msg} onChange={(e) => setMsg(e.target.value)} />
           </div>
         </div>
@@ -237,11 +253,18 @@ Thank you!`
           <a
             className="btn btn-whatsapp"
             href={waHref}
-            target="_blank"
+            target={hasValidRecipient ? '_blank' : undefined}
             rel="noopener noreferrer"
-            onClick={() => showToast('Opening WhatsApp Web share...', 'success')}
+            onClick={(e) => {
+              if (!hasValidRecipient) {
+                e.preventDefault();
+                showToast('Please enter a valid 10-digit registered customer WhatsApp number.', 'error');
+                return;
+              }
+              showToast(`Opening WhatsApp for ${data.customerName || 'customer'}...`, 'success');
+            }}
           >
-            Open WhatsApp Share
+            Send on WhatsApp
           </a>
         </div>
       </div>

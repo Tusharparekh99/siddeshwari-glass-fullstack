@@ -14,7 +14,7 @@ import {
 // ===========================================================================
 // SCREENS 21-26: CUSTOMER MANAGEMENT, REGISTRATION & 6-TAB PROFILE
 // ===========================================================================
-export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCustomer, onCreateQuotationForCustomer }) {
+export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCustomer, onCreateQuotationForCustomer, onOpenWhatsApp }) {
   const [search, setSearch] = useState('');
   const [type, setType] = useState('');
   const [sort, setSort] = useState('recent');
@@ -83,6 +83,42 @@ export function AdminCustomersPage({ state, onNavigate, onNewCustomer, onEditCus
                         <button className="btn btn-primary btn-sm" onClick={() => onNavigate('admin-customer', { id: c.id })}>View History</button>
                         <button className="btn btn-outline btn-sm" onClick={() => onEditCustomer(c.id)}>Edit</button>
                         <button className="btn btn-accent btn-sm" onClick={() => onCreateQuotationForCustomer(c.id)}>+ Quote</button>
+                        <button
+                          className="btn btn-whatsapp btn-sm"
+                          onClick={() => {
+                            const latestInv = (state.invoices || []).find((i) => i.customerId === c.id);
+                            const latestQuote = (state.quotations || []).find((q) => q.customerId === c.id);
+                            if (latestInv) {
+                              const ps = getInvoicePaymentSummary(state.payments, latestInv);
+                              onOpenWhatsApp({
+                                customerName: c.name,
+                                customerPhone: c.whatsapp || c.mobile,
+                                docType: 'Invoice',
+                                docNumber: latestInv.invoiceNumber,
+                                totalAmount: ps.grandTotal,
+                                summaryText: `Paid: ${formatINR(ps.paidAmount)} | Balance Due: ${formatINR(ps.balance)}`
+                              });
+                            } else if (latestQuote) {
+                              onOpenWhatsApp({
+                                customerName: c.name,
+                                customerPhone: c.whatsapp || c.mobile,
+                                docType: 'Quotation',
+                                docNumber: latestQuote.quotationNumber,
+                                totalAmount: computeDocumentTotals(latestQuote).grandTotal,
+                                summaryText: `${(latestQuote.items || []).length} line item(s)`
+                              });
+                            } else {
+                              onOpenWhatsApp({
+                                customerName: c.name,
+                                customerPhone: c.whatsapp || c.mobile,
+                                docType: 'Account Summary',
+                                customMessage: `Hello ${c.name},\n\nGreetings from *${state.settings?.companyName || 'Siddeshwari Glass & Aluminium Co.'}*!\nYour customer profile (${c.id}) is registered with us. Feel free to reply here for quotations or billing updates.\n\nThank you!`
+                              });
+                            }
+                          }}
+                        >
+                          WhatsApp Bill
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -332,6 +368,42 @@ export function AdminCustomerProfilePage({
           </div>
           <div className="flex-gap">
             <button className="btn btn-primary" onClick={() => onCreateQuotationForCustomer(c.id)}>+ New Quotation</button>
+            <button
+              className="btn btn-whatsapp"
+              onClick={() => {
+                if (invoices.length > 0) {
+                  const inv = invoices[0];
+                  const ps = getInvoicePaymentSummary(state.payments, inv);
+                  onOpenWhatsApp({
+                    customerName: c.name,
+                    customerPhone: c.whatsapp || c.mobile,
+                    docType: 'Invoice',
+                    docNumber: inv.invoiceNumber,
+                    totalAmount: ps.grandTotal,
+                    summaryText: `Paid: ${formatINR(ps.paidAmount)} | Balance Due: ${formatINR(ps.balance)}`
+                  });
+                } else if (quotes.length > 0) {
+                  const q = quotes[0];
+                  onOpenWhatsApp({
+                    customerName: c.name,
+                    customerPhone: c.whatsapp || c.mobile,
+                    docType: 'Quotation',
+                    docNumber: q.quotationNumber,
+                    totalAmount: computeDocumentTotals(q).grandTotal,
+                    summaryText: `${(q.items || []).length} line item(s)`
+                  });
+                } else {
+                  onOpenWhatsApp({
+                    customerName: c.name,
+                    customerPhone: c.whatsapp || c.mobile,
+                    docType: 'Customer Account',
+                    customMessage: `Hello ${c.name},\n\nGreetings from *${state.settings?.companyName || 'Siddeshwari Glass & Aluminium Co.'}*!\nYour registered Customer ID is ${c.id}. Let us know how we can assist with your Glass & Aluminium work.\n\nThank you!`
+                  });
+                }
+              }}
+            >
+              WhatsApp {invoices.length > 0 ? 'Latest Bill' : quotes.length > 0 ? 'Latest Quote' : 'Customer'}
+            </button>
             <button className="btn btn-outline" onClick={() => onEditCustomer(c.id)}>Edit Profile</button>
             <button className="btn btn-outline" onClick={() => onNewCustomerProject(c.id)}>+ Add Project</button>
           </div>

@@ -25,6 +25,7 @@ public class DatabaseBootstrapRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DatabaseBootstrapRunner.class);
     private static final String CLEAN_BOOTSTRAP_KEY = "CLEAN_V2_INITIALIZED";
+    private static final String PUBLIC_CONTACT_KEY = "PUBLIC_CONTACT_9723618807_V1";
 
     private final SystemStateRepository systemStateRepo;
     private final AdminUserRepository adminRepo;
@@ -92,10 +93,20 @@ public class DatabaseBootstrapRunner implements CommandLineRunner {
                 ensureAdmin("ADM-02", admin2Name, admin2Mobile, admin2Email, admin2Password);
 
                 systemStateRepo.save(new SystemState(CLEAN_BOOTSTRAP_KEY, "true", Instant.now().toString()));
+                systemStateRepo.save(new SystemState(PUBLIC_CONTACT_KEY, "true", Instant.now().toString()));
                 log.info("Initialized clean production schema: flushed dummy records and registered 2 Admin accounts.");
             } else {
                 if (settingsRepo.count() == 0) {
                     settingsRepo.save(buildMinimalSettings());
+                } else if (!systemStateRepo.existsById(PUBLIC_CONTACT_KEY)) {
+                    settingsRepo.findById("DEFAULT").ifPresent(existing -> {
+                        existing.setPhone("+91 9723618807");
+                        existing.setWhatsapp("919723618807");
+                        existing.setEmail("siddheshwariglass23@gmail.com");
+                        settingsRepo.save(existing);
+                    });
+                    systemStateRepo.save(new SystemState(PUBLIC_CONTACT_KEY, "true", Instant.now().toString()));
+                    log.info("Updated public business WhatsApp/Phone/Email defaults to 9723618807 & siddheshwariglass23@gmail.com.");
                 }
                 if (adminRepo.count() == 0) {
                     ensureAdmin("ADM-01", admin1Name, admin1Mobile, admin1Email, admin1Password);
@@ -125,8 +136,8 @@ public class DatabaseBootstrapRunner implements CommandLineRunner {
         s.setCompanyName("Siddeshwari Glass & Aluminium Co.");
         s.setTagline("Architectural Glass & Precision Aluminium Solutions");
         s.setAddress("Ahmedabad, Gujarat");
-        s.setPhone("+91 9537272718");
-        s.setWhatsapp("919537272718");
+        s.setPhone("+91 9723618807");
+        s.setWhatsapp("919723618807");
         s.setEmail("siddheshwariglass23@gmail.com");
         s.setGstin("");
         s.setBusinessHours("Mon – Sat: 9:00 AM – 7:00 PM | Sun : By Appointment");

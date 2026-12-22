@@ -1527,7 +1527,7 @@ export function InvoicePreviewPage({
               >
                 Share on WhatsApp
               </button>
-              {state.settings.currentRole === 'owner' && (
+              {(state.currentAdmin?.role === 'owner' || state.settings?.currentRole === 'owner') && (
                 <button className="btn btn-outline btn-sm" onClick={openEdit}>Edit Invoice</button>
               )}
               <button className="btn btn-outline btn-sm" onClick={() => onNavigate('admin-invoices')}>All Invoices</button>
