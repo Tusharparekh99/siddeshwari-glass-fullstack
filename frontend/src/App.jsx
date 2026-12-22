@@ -226,8 +226,15 @@ export default function App() {
           io.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-    els.forEach((el) => io.observe(el));
+    }, { threshold: 0.04, rootMargin: '0px 0px 40px 0px' });
+    els.forEach((el) => {
+      const rect = el.getBoundingClientRect();
+      if (rect.top < window.innerHeight + 60) {
+        el.classList.add('revealed');
+      } else {
+        io.observe(el);
+      }
+    });
     return () => io.disconnect();
   }, [route, isAdminRoute, state.products, state.projects]);
 

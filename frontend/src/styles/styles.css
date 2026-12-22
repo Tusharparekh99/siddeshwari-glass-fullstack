@@ -78,6 +78,7 @@
 html {
   scroll-behavior: smooth;
   font-size: 16px;
+  overflow-x: clip;
 }
 
 body {
@@ -120,7 +121,6 @@ a { color: inherit; text-decoration: none; }
   background-size: cover;
   background-position: center top;
   background-repeat: no-repeat;
-  transform: scale(1.02);
   pointer-events: none;
 }
 
@@ -185,6 +185,9 @@ body.admin-mode .glass-skyline-backdrop {
   100% { transform: translateX(35%); }
 }
 
+.opening-curtain.opening {
+  pointer-events: none;
+}
 .opening-curtain.opening .curtain-left {
   transform: translateX(-102%);
 }
@@ -406,64 +409,23 @@ body.admin-mode .glass-skyline-backdrop {
 /* Scroll Reveal Animations */
 [data-reveal] {
   opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.6s var(--ease-spring), transform 0.6s var(--ease-spring);
+  transform: translateY(16px);
+  transition: opacity 0.5s var(--ease-spring), transform 0.5s var(--ease-spring);
 }
 [data-reveal].revealed {
   opacity: 1;
-  transform: translateY(0);
+  transform: none;
 }
 
 /* Public Website Page-Load Animations (Every Public Page) */
 .public-page-enter {
   display: flow-root;
-  animation: publicPageIn 0.52s var(--ease-spring) both;
+  animation: publicPageIn 0.42s var(--ease-spring) both;
 }
-
-.public-page-enter .hero-section {
-  animation: publicHeroReveal 0.68s var(--ease-spring) both;
-}
-
-.public-page-enter .section-header {
-  animation: publicSlideUp 0.52s var(--ease-spring) 0.06s both;
-}
-
-.public-page-enter .grid-3 .card,
-.public-page-enter .grid-2 .card,
-.public-page-enter .feature-card {
-  animation: publicCardRise 0.54s var(--ease-spring) both;
-}
-
-.public-page-enter .grid-3 .card:nth-child(1),
-.public-page-enter .grid-2 .card:nth-child(1),
-.public-page-enter .feature-card:nth-child(1) { animation-delay: 0.06s; }
-.public-page-enter .grid-3 .card:nth-child(2),
-.public-page-enter .grid-2 .card:nth-child(2),
-.public-page-enter .feature-card:nth-child(2) { animation-delay: 0.12s; }
-.public-page-enter .grid-3 .card:nth-child(3),
-.public-page-enter .feature-card:nth-child(3) { animation-delay: 0.18s; }
-.public-page-enter .grid-3 .card:nth-child(4) { animation-delay: 0.24s; }
-.public-page-enter .grid-3 .card:nth-child(5) { animation-delay: 0.30s; }
-.public-page-enter .grid-3 .card:nth-child(6) { animation-delay: 0.36s; }
 
 @keyframes publicPageIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes publicHeroReveal {
-  from { opacity: 0; transform: translateY(18px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
-
-@keyframes publicSlideUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes publicCardRise {
-  from { opacity: 0; transform: translateY(18px) scale(0.98); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* ==========================================================================
@@ -888,7 +850,6 @@ table.data-table tbody tr:hover { background: rgba(239, 246, 255, 0.55); }
 .nav-link:hover {
   color: var(--navy-900);
   background: rgba(29, 91, 155, 0.08);
-  transform: translateY(-1px);
 }
 .desktop-nav .nav-link:hover::after {
   transform: scaleX(1);
@@ -1209,33 +1170,28 @@ table.data-table tbody tr:hover { background: rgba(239, 246, 255, 0.55); }
 
 /* Admin & CRM Page Load Animation */
 .admin-page-enter {
-  animation: adminPageIn 0.42s var(--ease-spring) both;
+  animation: adminPageIn 0.36s var(--ease-spring) both;
 }
 
 .admin-page-enter .stat-card {
-  animation: adminCardRise 0.46s var(--ease-spring) both;
+  animation: adminCardRise 0.42s var(--ease-spring) both;
 }
-.admin-page-enter .stat-card:nth-child(1) { animation-delay: 0.03s; }
-.admin-page-enter .stat-card:nth-child(2) { animation-delay: 0.07s; }
-.admin-page-enter .stat-card:nth-child(3) { animation-delay: 0.11s; }
-.admin-page-enter .stat-card:nth-child(4) { animation-delay: 0.15s; }
-.admin-page-enter .stat-card:nth-child(5) { animation-delay: 0.19s; }
-.admin-page-enter .stat-card:nth-child(6) { animation-delay: 0.23s; }
-.admin-page-enter .stat-card:nth-child(7) { animation-delay: 0.27s; }
-
-.admin-page-enter .card,
-.admin-page-enter .table-wrap {
-  animation: adminCardRise 0.48s var(--ease-spring) 0.08s both;
-}
+.admin-page-enter .stat-card:nth-child(1) { animation-delay: 0.02s; }
+.admin-page-enter .stat-card:nth-child(2) { animation-delay: 0.05s; }
+.admin-page-enter .stat-card:nth-child(3) { animation-delay: 0.08s; }
+.admin-page-enter .stat-card:nth-child(4) { animation-delay: 0.11s; }
+.admin-page-enter .stat-card:nth-child(5) { animation-delay: 0.14s; }
+.admin-page-enter .stat-card:nth-child(6) { animation-delay: 0.17s; }
+.admin-page-enter .stat-card:nth-child(7) { animation-delay: 0.20s; }
 
 @keyframes adminPageIn {
-  from { opacity: 0; transform: translateY(14px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
 }
 
 @keyframes adminCardRise {
-  from { opacity: 0; transform: translateY(16px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* Dashboard Overview Growing Bar Chart Animation */
@@ -1420,9 +1376,12 @@ table.data-table tbody tr:hover { background: rgba(239, 246, 255, 0.55); }
   transform: scale(1) rotate(0deg);
 }
 
-/* Smooth Theme Crossfade */
-body, .card, .site-header-wrap, .admin-topbar, .stat-card, .form-control, .table-wrap, .modal-dialog {
+/* Smooth Theme Crossfade (preserving hover transform transitions on cards) */
+body, .site-header-wrap, .admin-topbar, .form-control, .table-wrap, .modal-dialog {
   transition: background-color 0.42s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.42s ease;
+}
+.card, .stat-card {
+  transition: transform 0.28s var(--ease-spring), background-color 0.42s ease, color 0.35s ease, border-color 0.35s ease, box-shadow 0.28s var(--ease-spring);
 }
 .toast.success { border-left-color: #10B981; }
 .toast.error { border-left-color: #EF4444; }
