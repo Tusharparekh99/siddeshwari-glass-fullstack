@@ -45,6 +45,7 @@ public class EmailServiceImpl implements EmailService {
                     "Regards,\nSiddeshwari Glass & Aluminium Admin Security"
             );
             mailSender.send(msg);
+            log.info("Password reset OTP email sent to {}", toEmail);
             return true;
         } catch (Exception ex) {
             log.warn("Failed to dispatch password reset email to {}: {}", toEmail, ex.getMessage());
@@ -83,6 +84,7 @@ public class EmailServiceImpl implements EmailService {
                     "Message:\n" + enquiry.getMessage() + "\n"
             );
             mailSender.send(msg);
+            log.info("Enquiry notification email sent from {} to {} for {}", mailUsername, recipient, enquiry.getId());
             return true;
         } catch (Exception ex) {
             log.warn("Enquiry saved ({}), but SMTP email dispatch failed: {}", enquiry.getId(), ex.getMessage());
