@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import emailjs from '@emailjs/browser';
 import { LogoSVG, ThemeIconButton } from './SharedUI';
 import { api } from '../api/client';
 import {
@@ -1085,11 +1084,6 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
     : 'Hello, I would like to discuss a Glass & Aluminium requirement.';
   const directFormWaUrl = getWhatsAppHref(settings.whatsapp, directFormWaText);
 
-  const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || 'service_jijm2fu';
-  const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || 'template_1nlstbk';
-  const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || '-RYecWdKU3bG1zPNB';
-  const EMAILJS_TO_EMAIL = import.meta.env.VITE_EMAILJS_TO_EMAIL || 'shubhdhangar7067@gmail.com';
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -1101,55 +1095,16 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       message: message.trim()
     };
 
-    const templateParams = {
-      from_name: trimmed.name,
-      name: trimmed.name,
-      mobile: trimmed.mobile,
-      phone: trimmed.mobile,
-      user_email: trimmed.email,
-      email: trimmed.email,
-      reply_to: trimmed.email,
-      subject: trimmed.subject,
-      title: trimmed.subject,
-      message: `${trimmed.message}\n\nCustomer Email: ${trimmed.email}\nMobile: ${trimmed.mobile}`,
-      to_email: EMAILJS_TO_EMAIL
-    };
-
     try {
-      const dbPromise = api.submitEnquiry(trimmed)
-        .then((saved) => {
-          if (onEnquirySaved && saved) onEnquirySaved(saved);
-          return { ok: true, saved };
-        })
-        .catch((err) => ({ ok: false, err }));
-
-      const emailRes = await Promise.allSettled([
-        emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, { publicKey: EMAILJS_PUBLIC_KEY })
-      ]).then((r) => r[0]);
-
-      // Give MongoDB up to 1.5s to confirm immediately, without blocking the UI during a Render cold start
-      const dbQuick = await Promise.race([
-        dbPromise,
-        new Promise((resolve) => setTimeout(() => resolve({ pending: true }), 1500))
-      ]);
-
-      const finalDb = (emailRes.status === 'rejected' && dbQuick.pending) ? await dbPromise : dbQuick;
-      if (emailRes.status === 'rejected' && !finalDb.ok) {
-        throw emailRes.reason || finalDb.err || new Error('Could not send enquiry right now.');
-      }
-
+      const saved = await api.submitEnquiry(trimmed);
+      if (onEnquirySaved && saved) onEnquirySaved(saved);
       setSubmittedName(trimmed.name);
       setName('');
       setMobile('');
       setEmail('');
       setSubject('');
       setMessage('');
-
-      if (emailRes.status === 'fulfilled') {
-        showToast('Enquiry sent successfully!', 'success');
-      } else {
-        showToast('Enquiry recorded in Admin Portal!', 'success');
-      }
+      showToast('Enquiry submitted and email notification triggered!', 'success');
     } catch (err) {
       showToast(err.message || 'Could not send enquiry right now.', 'error');
     } finally {
