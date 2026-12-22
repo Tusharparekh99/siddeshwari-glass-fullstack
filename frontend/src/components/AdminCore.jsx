@@ -461,7 +461,7 @@ function getNiceChartMax(rawMax) {
   const norm = rawMax / pow;
   let step = 1;
   if (norm <= 1.2) step = 1.2;
-  else if (norm <= 1.5) step = 1.5;
+  else if (norm <= 1.6) step = 1.6;
   else if (norm <= 2) step = 2;
   else if (norm <= 3) step = 3;
   else if (norm <= 4) step = 4;
@@ -537,7 +537,7 @@ function SalesOverviewCard({ invoices }) {
     ? `${linePath} L ${lastPt.x.toFixed(2)} ${padBottom} L ${firstPt.x.toFixed(2)} ${padBottom} Z`
     : '';
 
-  const yTicks = [1, 0.667, 0.333, 0].map((frac) => ({
+  const yTicks = [1, 0.75, 0.5, 0.25, 0].map((frac) => ({
     y: padBottom - frac * plotH,
     label: formatCompactINR(niceMax * frac)
   }));
@@ -662,17 +662,17 @@ function SalesOverviewCard({ invoices }) {
                 {diffTotal >= 0 ? '+' : '−'}{maskAmount ? '₹••••' : formatINR(Math.abs(diffTotal))} ({diffPct >= 0 ? '+' : ''}{diffPct.toFixed(1)}%) vs prev {rangeOpt.shortTitle}
               </span>
             ) : (
-              <span className="sales-delta is-up tabular-nums">
+              <span className={`sales-delta tabular-nums ${periodTotal > 0 ? 'is-up' : 'is-neutral'}`}>
                 {periodTotal > 0 ? 'Active Billing Window' : 'No Invoices in Window'}
               </span>
             )}
           </div>
         </div>
 
-        <div className="sales-chart-wrap">
+        <div className="sales-chart-wrap" key={`${rangeKey}-${periodTotal}-${periodInvCount}`}>
           <svg
             viewBox={`0 0 ${svgW} ${svgH}`}
-            className="sales-chart-svg"
+            className="sales-chart-svg sales-chart-enter"
             role="img"
             aria-label={`Sales overview spline chart for ${rangeOpt.title}`}
             onMouseMove={(e) => updatePointerIndex(e.clientX, e.currentTarget.getBoundingClientRect())}

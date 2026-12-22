@@ -2121,6 +2121,19 @@ html[data-theme="dark"] .form-control.error {
 }
 .sales-delta.is-up { color: #16A34A; }
 .sales-delta.is-down { color: #DC2626; }
+.sales-delta.is-neutral { color: var(--text-muted); font-weight: 600; }
+
+.sales-chart-enter .sales-line-active,
+.sales-chart-enter .sales-focus-dot {
+  animation: salesChartRise 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+@keyframes salesChartRise {
+  from { opacity: 0.2; transform: scaleY(0.1); }
+  to { opacity: 1; transform: scaleY(1); }
+}
 
 .sales-chart-wrap {
   width: 100%;

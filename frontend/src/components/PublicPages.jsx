@@ -1307,9 +1307,8 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
                       placeholder="10-digit mobile number (digits only)"
                       value={mobile}
                       onChange={(e) => {
-                        const nextVal = e.target.value;
-                        setMobile(nextVal);
-                        if (/[a-zA-Z\p{L}]/u.test(nextVal)) markTouched('mobile');
+                        const digitsOnlyFiltered = e.target.value.replace(/[^0-9+\-\s()]/g, '');
+                        setMobile(digitsOnlyFiltered);
                       }}
                       onBlur={() => markTouched('mobile')}
                       aria-invalid={showError('mobile')}
