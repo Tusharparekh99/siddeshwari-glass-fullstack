@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StatusBadge, SkeletonTable, EmptyTableRow } from './SharedUI';
+import { StatusBadge, SkeletonTable, EmptyTableRow, ButtonSpinner } from './SharedUI';
 import { api } from '../api/client';
 import {
   computeDocumentTotals,
@@ -947,7 +947,10 @@ export function AdminPaymentsPage({ state, loading = false, setState, showToast 
                 <input className="form-control" placeholder="UPI ID / NEFT / Cheque #" value={reference} onChange={(e) => setReference(e.target.value)} />
               </div>
             </div>
-            <button type="submit" className="btn btn-primary mt-16" disabled={saving}>{saving ? 'Saving...' : 'Save Payment & Update Balance'}</button>
+            <button type="submit" className="btn btn-primary mt-16" disabled={saving}>
+              {saving && <ButtonSpinner />}
+              {saving ? 'Saving Payment...' : 'Save Payment & Update Balance'}
+            </button>
           </form>
         </div>
       </div>
@@ -1130,6 +1133,8 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
     newPassword: ''
   });
   const [flushing, setFlushing] = useState(false);
+  const [savingCompany, setSavingCompany] = useState(false);
+  const [savingCreds, setSavingCreds] = useState(false);
 
   React.useEffect(() => {
     if (!activeAdmin?.id) return;
@@ -1143,17 +1148,21 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
 
   const saveCompany = async (e) => {
     e.preventDefault();
+    setSavingCompany(true);
     try {
       const updated = await api.updateSettings(company);
       setState((prev) => ({ ...prev, settings: { ...prev.settings, ...updated } }));
       showToast('Company & invoice settings saved to MongoDB!', 'success');
     } catch (err) {
       showToast(err.message, 'error');
+    } finally {
+      setSavingCompany(false);
     }
   };
 
   const saveCredentials = async (e) => {
     e.preventDefault();
+    setSavingCreds(true);
     try {
       const updatedAdmin = await api.updateMyCredentials(creds);
       if (onUpdateCurrentAdmin) onUpdateCurrentAdmin(updatedAdmin);
@@ -1169,6 +1178,8 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
       showToast('Your Admin login credentials have been updated!', 'success');
     } catch (err) {
       showToast(err.message || 'Could not update credentials.', 'error');
+    } finally {
+      setSavingCreds(false);
     }
   };
 
@@ -1206,7 +1217,10 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
             <div className="form-group mb-12"><label className="form-label">Business Hours</label><input className="form-control" value={company.businessHours} onChange={(e) => setCompany({ ...company, businessHours: e.target.value })} /></div>
             <div className="form-group mb-12"><label className="form-label">Bank Account Details</label><input className="form-control" value={company.bankDetails} onChange={(e) => setCompany({ ...company, bankDetails: e.target.value })} /></div>
             <div className="form-group mb-12"><label className="form-label">Invoice Terms &amp; Conditions</label><textarea className="form-control" rows={4} value={company.terms} onChange={(e) => setCompany({ ...company, terms: e.target.value })} /></div>
-            <button type="submit" className="btn btn-primary">Save Settings</button>
+            <button type="submit" className="btn btn-primary" disabled={savingCompany}>
+              {savingCompany && <ButtonSpinner />}
+              {savingCompany ? 'Saving Settings...' : 'Save Settings'}
+            </button>
           </form>
         </div>
       </div>
@@ -1244,7 +1258,10 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
                 <label className="form-label">New Password (leave blank to keep current)</label>
                 <input type="password" className="form-control" minLength={6} placeholder="Enter new password (min 6 chars)" value={creds.newPassword} onChange={(e) => setCreds({ ...creds, newPassword: e.target.value })} />
               </div>
-              <button type="submit" className="btn btn-primary btn-sm">Update My Login Credentials</button>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={savingCreds}>
+                {savingCreds && <ButtonSpinner />}
+                {savingCreds ? 'Updating...' : 'Update My Login Credentials'}
+              </button>
             </form>
           </div>
         </div>
@@ -1255,6 +1272,7 @@ export function AdminSettingsPage({ state, setState, currentAdmin, onUpdateCurre
             <p className="text-sm text-secondary mb-12">Active Stack: <strong>React 18 + Java 17 Spring Boot + MongoDB Atlas</strong></p>
             <p className="text-xs text-muted mb-16">Clear all products, portfolio projects, customers, quotations, invoices, payments, and enquiries from MongoDB (Admin accounts &amp; company settings stay intact):</p>
             <button className="btn btn-danger btn-sm" onClick={handleFlushBusinessData} disabled={flushing}>
+              {flushing && <ButtonSpinner />}
               {flushing ? 'Flushing...' : 'Flush All Business Data'}
             </button>
           </div>

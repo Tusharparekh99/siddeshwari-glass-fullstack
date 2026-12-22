@@ -456,6 +456,159 @@ html[data-theme="dark"] .skeleton-block::after {
   .skeleton-block::after { animation: none; }
 }
 
+/* Inline Button Spinner & Top Loading Bar */
+.btn-spinner {
+  width: 15px;
+  height: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spinRotate 0.7s linear infinite;
+}
+
+.btn-outline .btn-spinner {
+  border-color: rgba(15, 39, 68, 0.22);
+  border-top-color: var(--navy-800);
+}
+
+html[data-theme="dark"] .btn-outline .btn-spinner {
+  border-color: rgba(148, 163, 184, 0.28);
+  border-top-color: #93C5FD;
+}
+
+@keyframes spinRotate {
+  to { transform: rotate(360deg); }
+}
+
+.top-progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 4000;
+  overflow: hidden;
+  pointer-events: none;
+  background: rgba(37, 99, 235, 0.14);
+}
+
+.top-progress-bar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -40%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, var(--blue-500), #60A5FA, transparent);
+  animation: topProgressSlide 1.15s ease-in-out infinite;
+}
+
+@keyframes topProgressSlide {
+  100% { left: 100%; }
+}
+
+/* Centered Blur Backdrop + Dynamic Animated Checkmark Modal (Enquiry Submitted) */
+.enquiry-success-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 22, 40, 0.56);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  animation: modalFade 0.24s ease both;
+}
+
+.enquiry-success-card {
+  width: 100%;
+  max-width: 430px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 20px;
+  padding: 36px 28px 30px;
+  box-shadow: 0 28px 70px rgba(10, 26, 47, 0.34);
+  animation: modalPop 0.34s var(--ease-spring) both;
+}
+
+html[data-theme="dark"] .enquiry-success-card {
+  background: rgba(17, 25, 40, 0.96);
+  border-color: rgba(148, 163, 184, 0.24);
+  color: #F1F5F9;
+}
+
+.checkmark-badge {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 30%, #10B981, #0F766E);
+  box-shadow: 0 12px 30px rgba(16, 185, 129, 0.38), 0 0 0 8px rgba(16, 185, 129, 0.14);
+  animation: badgePop 0.52s var(--ease-press) both;
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.35); opacity: 0; }
+  70% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.checkmark-svg {
+  width: 40px;
+  height: 40px;
+  color: #FFFFFF;
+}
+
+.checkmark-path {
+  stroke-dasharray: 48;
+  stroke-dashoffset: 48;
+  animation: checkDraw 0.48s cubic-bezier(0.22, 1, 0.36, 1) 0.18s forwards;
+}
+
+@keyframes checkDraw {
+  to { stroke-dashoffset: 0; }
+}
+
+/* Error / 404 Fallback Card */
+.error-fallback-wrap {
+  min-height: 58vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 16px;
+}
+
+.error-fallback-card {
+  width: 100%;
+  max-width: 520px;
+  text-align: center;
+  padding: 36px 28px;
+}
+
+.error-fallback-code {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger-border);
+  margin-bottom: 14px;
+}
+
 /* Public Website Page-Load Animations (Every Public Page) */
 .public-page-enter {
   display: flow-root;

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { LogoSVG, StatusBadge } from './SharedUI';
+import { LogoSVG, StatusBadge, ButtonSpinner, ErrorFallbackPage } from './SharedUI';
 import { api } from '../api/client';
 import {
   calculateGlassItem,
@@ -1214,7 +1214,8 @@ export function CombinedQuotationGenerator({
 
               <div className="flex-gap mt-24">
                 <button className="btn btn-primary" disabled={saving} onClick={() => saveQuotation(false)}>
-                  {saving ? 'Saving...' : 'Save Quotation'}
+                  {saving && <ButtonSpinner />}
+                  {saving ? 'Saving Quotation...' : 'Save Quotation'}
                 </button>
                 <button className="btn btn-outline" onClick={() => setPreviewOpen(true)}>Preview Quotation</button>
                 <button className="btn btn-outline" onClick={() => onOpenPdf({ docType: 'Quotation', docNumber: draft.quotationNumber })}>Download PDF</button>
@@ -1232,7 +1233,10 @@ export function CombinedQuotationGenerator({
                 >
                   Share on WhatsApp
                 </button>
-                <button className="btn btn-accent" disabled={saving} onClick={handleConvertToInvoice}>Convert to Invoice &rarr;</button>
+                <button className="btn btn-accent" disabled={saving} onClick={handleConvertToInvoice}>
+                  {saving && <ButtonSpinner />}
+                  Convert to Invoice &rarr;
+                </button>
               </div>
             </div>
           </div>
@@ -1465,12 +1469,19 @@ export function InvoicePreviewPage({
   const inv = (state.invoices || []).find((i) => i.id === invoiceId) || (state.invoices || [])[0];
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
 
   if (!inv) {
     return (
-      <div className="container section">
-        <div className="card"><div className="card-body">No invoice found. Convert a quotation to create an invoice.</div></div>
-      </div>
+      <ErrorFallbackPage
+        code="404"
+        title="No Invoice Found"
+        message="This invoice could not be found. Convert a saved quotation to generate a new Tax Invoice."
+        actionLabel="View Invoices"
+        onAction={() => onNavigate('admin-invoices')}
+        secondaryLabel="View Quotations"
+        onSecondary={() => onNavigate('admin-quotations')}
+      />
     );
   }
 
@@ -1490,6 +1501,7 @@ export function InvoicePreviewPage({
   };
 
   const saveEdit = async () => {
+    setSavingEdit(true);
     try {
       const updated = await api.updateInvoice(inv.id, { ...inv, ...editForm });
       setState((prev) => ({ ...prev, invoices: prev.invoices.map((x) => (x.id === updated.id ? updated : x)) }));
@@ -1497,6 +1509,8 @@ export function InvoicePreviewPage({
       showToast(`Invoice ${updated.invoiceNumber} updated in MongoDB!`, 'success');
     } catch (err) {
       showToast(err.message || 'Could not update invoice.', 'error');
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -1584,7 +1598,10 @@ export function InvoicePreviewPage({
             </div>
             <div className="modal-footer">
               <button className="btn btn-outline" onClick={() => setEditOpen(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={saveEdit}>Save Invoice Changes</button>
+              <button className="btn btn-primary" disabled={savingEdit} onClick={saveEdit}>
+                {savingEdit && <ButtonSpinner />}
+                {savingEdit ? 'Saving...' : 'Save Invoice Changes'}
+              </button>
             </div>
           </div>
         </div>

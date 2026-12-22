@@ -1,5 +1,13 @@
 import React, { useState } from 'react';
-import { LogoSVG, ThemeIconButton, SkeletonCardGrid, SkeletonDetailView } from './SharedUI';
+import {
+  LogoSVG,
+  ThemeIconButton,
+  SkeletonCardGrid,
+  SkeletonDetailView,
+  ButtonSpinner,
+  ErrorFallbackPage,
+  EnquirySuccessModal
+} from './SharedUI';
 import { api } from '../api/client';
 import {
   formatINR,
@@ -303,7 +311,7 @@ const SERVICES = [
   { title: 'Custom Glass & Aluminium Work', desc: 'Bespoke architectural projects developed in close coordination with architects and contractors.' }
 ];
 
-export function HomePage({ state, loading = false, onNavigate, onEnquireProduct }) {
+export function HomePage({ state, loading = false, error = '', onRetry, onNavigate, onEnquireProduct }) {
   const s = state.settings || {};
   const featuredProducts = (state.products || []).filter((p) => p.status === 'Active' && p.featured).slice(0, 6);
   const allActiveProducts = (state.products || []).filter((p) => p.status === 'Active');
@@ -381,6 +389,15 @@ export function HomePage({ state, loading = false, onNavigate, onEnquireProduct 
           </div>
           {loading ? (
             <SkeletonCardGrid count={3} />
+          ) : error && displayProducts.length === 0 ? (
+            <ErrorFallbackPage
+              code="CONNECTION ISSUE"
+              title="Unable to Load Products"
+              message={error}
+              actionLabel="Retry Loading"
+              loading={loading}
+              onAction={onRetry}
+            />
           ) : displayProducts.length === 0 ? (
             <div className="card" data-reveal>
               <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
@@ -410,6 +427,15 @@ export function HomePage({ state, loading = false, onNavigate, onEnquireProduct 
           </div>
           {loading ? (
             <SkeletonCardGrid count={3} />
+          ) : error && featuredProjects.length === 0 ? (
+            <ErrorFallbackPage
+              code="CONNECTION ISSUE"
+              title="Unable to Load Portfolio"
+              message={error}
+              actionLabel="Retry Loading"
+              loading={loading}
+              onAction={onRetry}
+            />
           ) : featuredProjects.length === 0 ? (
             <div className="card" data-reveal>
               <div className="card-body" style={{ textAlign: 'center', padding: 36 }}>
@@ -525,7 +551,7 @@ export function HomePage({ state, loading = false, onNavigate, onEnquireProduct 
   );
 }
 
-export function ProductsCataloguePage({ state, loading = false, filters, setFilters, onNavigate, onGoBack, onEnquireProduct }) {
+export function ProductsCataloguePage({ state, loading = false, error = '', onRetry, filters, setFilters, onNavigate, onGoBack, onEnquireProduct }) {
   const activeProducts = (state.products || []).filter((p) => p.status === 'Active');
   const mainCats = Object.keys(state.productCategories || {});
   const subCats = filters.mainCategory
@@ -654,6 +680,17 @@ export function ProductsCataloguePage({ state, loading = false, filters, setFilt
 
         {loading ? (
           <SkeletonCardGrid count={6} />
+        ) : error && activeProducts.length === 0 ? (
+          <ErrorFallbackPage
+            code="SERVER UNAVAILABLE"
+            title="Could Not Load Catalogue"
+            message={error}
+            actionLabel="Retry Connection"
+            loading={loading}
+            onAction={onRetry}
+            secondaryLabel="Back to Home"
+            onSecondary={() => onNavigate('home')}
+          />
         ) : filtered.length ? (
           <div className="grid-3">
             {filtered.map((p) => (
@@ -674,25 +711,33 @@ export function ProductsCataloguePage({ state, loading = false, filters, setFilt
   );
 }
 
-export function ProductDetailPage({ state, loading = false, productId, onNavigate, onGoBack, onEnquireProduct, onOpenLightbox }) {
+export function ProductDetailPage({ state, loading = false, error = '', onRetry, productId, onNavigate, onGoBack, onEnquireProduct, onOpenLightbox }) {
   const p = (state.products || []).find((item) => item.id === productId) || (state.products || [])[0];
   const [selThick, setSelThick] = useState((p && (p.defaultThickness || (p.thicknesses && p.thicknesses[0]?.label))) || '');
 
   if (loading && !p) return <SkeletonDetailView />;
   if (!p) {
-    return (
-      <section className="section-sm">
-        <div className="container">
-          <button className="btn btn-outline btn-sm mb-16" onClick={() => onGoBack('products')}>&larr; Back</button>
-          <div className="card">
-            <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
-              <div className="fw-700 mb-8">Product Not Found</div>
-              <p className="text-sm text-muted mb-16">This product has not been published yet or may have been removed.</p>
-              <button className="btn btn-primary btn-sm" onClick={() => onNavigate('products')}>Browse Catalogue</button>
-            </div>
-          </div>
-        </div>
-      </section>
+    return error ? (
+      <ErrorFallbackPage
+        code="SERVER UNAVAILABLE"
+        title="Unable to Load Product"
+        message={error}
+        actionLabel="Retry Loading"
+        loading={loading}
+        onAction={onRetry}
+        secondaryLabel="Back to Catalogue"
+        onSecondary={() => onNavigate('products')}
+      />
+    ) : (
+      <ErrorFallbackPage
+        code="404"
+        title="Product Not Found"
+        message="This product has not been published yet or may have been removed."
+        actionLabel="Browse Catalogue"
+        onAction={() => onNavigate('products')}
+        secondaryLabel="Back"
+        onSecondary={() => onGoBack('products')}
+      />
     );
   }
   const activeThick = (p.thicknesses || []).some((t) => t.label === selThick)
@@ -806,7 +851,7 @@ export function ProductDetailPage({ state, loading = false, productId, onNavigat
   );
 }
 
-export function ProjectsGalleryPage({ state, loading = false, filters, setFilters, onNavigate, onGoBack }) {
+export function ProjectsGalleryPage({ state, loading = false, error = '', onRetry, filters, setFilters, onNavigate, onGoBack }) {
   const publishedProjects = (state.projects || [])
     .filter((p) => p.published)
     .sort((a, b) => (a.displayOrder || 0) - (b.displayOrder || 0));
@@ -907,6 +952,17 @@ export function ProjectsGalleryPage({ state, loading = false, filters, setFilter
 
         {loading ? (
           <SkeletonCardGrid count={6} />
+        ) : error && publishedProjects.length === 0 ? (
+          <ErrorFallbackPage
+            code="SERVER UNAVAILABLE"
+            title="Could Not Load Projects"
+            message={error}
+            actionLabel="Retry Connection"
+            loading={loading}
+            onAction={onRetry}
+            secondaryLabel="Back to Home"
+            onSecondary={() => onNavigate('home')}
+          />
         ) : filtered.length ? (
           <div className="grid-3">
             {filtered.map((prj) => <ProjectCard key={prj.id} project={prj} onNavigate={onNavigate} />)}
@@ -924,26 +980,34 @@ export function ProjectsGalleryPage({ state, loading = false, filters, setFilter
   );
 }
 
-export function ProjectDetailPage({ state, loading = false, projectId, onNavigate, onGoBack, onContactSimilar, onOpenLightbox }) {
+export function ProjectDetailPage({ state, loading = false, error = '', onRetry, projectId, onNavigate, onGoBack, onContactSimilar, onOpenLightbox }) {
   const published = (state.projects || []).filter((p) => p.published);
   const prj = published.find((p) => p.id === projectId) || published[0];
   const [imgIdx, setImgIdx] = useState(0);
 
   if (loading && !prj) return <SkeletonDetailView />;
   if (!prj) {
-    return (
-      <section className="section-sm">
-        <div className="container">
-          <button className="btn btn-outline btn-sm mb-16" onClick={() => onGoBack('projects')}>&larr; Back</button>
-          <div className="card">
-            <div className="card-body" style={{ textAlign: 'center', padding: 48 }}>
-              <div className="fw-700 mb-8">Project Not Found</div>
-              <p className="text-sm text-muted mb-16">This portfolio project is not published or does not exist.</p>
-              <button className="btn btn-primary btn-sm" onClick={() => onNavigate('projects')}>View Portfolio</button>
-            </div>
-          </div>
-        </div>
-      </section>
+    return error ? (
+      <ErrorFallbackPage
+        code="SERVER UNAVAILABLE"
+        title="Unable to Load Project"
+        message={error}
+        actionLabel="Retry Loading"
+        loading={loading}
+        onAction={onRetry}
+        secondaryLabel="View Portfolio"
+        onSecondary={() => onNavigate('projects')}
+      />
+    ) : (
+      <ErrorFallbackPage
+        code="404"
+        title="Project Not Found"
+        message="This portfolio project is not published or does not exist."
+        actionLabel="View Portfolio"
+        onAction={() => onNavigate('projects')}
+        secondaryLabel="Back"
+        onSecondary={() => onGoBack('projects')}
+      />
     );
   }
   const imgs = prj.images && prj.images.length ? prj.images : [IMG.projOffice];
@@ -1098,6 +1162,16 @@ export function AboutPage({ settings, onGoBack }) {
           </div>
         </div>
       </div>
+      <EnquirySuccessModal
+        open={successModalOpen}
+        customerName={submittedName}
+        companyName={settings.companyName}
+        onClose={() => setSuccessModalOpen(false)}
+        onBackHome={() => {
+          setSuccessModalOpen(false);
+          onGoBack('home');
+        }}
+      />
     </section>
   );
 }
@@ -1110,6 +1184,7 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
   const [message, setMessage] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submittedName, setSubmittedName] = useState('');
+  const [successModalOpen, setSuccessModalOpen] = useState(false);
 
   const waUrl = getWhatsAppHref(settings.whatsapp, 'Hello, I would like to discuss a Glass & Aluminium requirement.');
   const mailUrl = getMailtoHref(settings.email, 'Project Enquiry — Siddeshwari Glass & Aluminium Co.');
@@ -1145,7 +1220,7 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       setEmail('');
       setSubject('');
       setMessage('');
-      showToast('Enquiry submitted and email notification triggered!', 'success');
+      setSuccessModalOpen(true);
     } catch (err) {
       showToast(err.message || 'Could not send enquiry right now.', 'error');
     } finally {
@@ -1196,16 +1271,12 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
                 </div>
                 <div className="flex-gap mt-16">
                   <button type="submit" className="btn btn-primary btn-lg" disabled={submitting}>
-                    {submitting ? 'Submitting...' : 'Submit Enquiry'}
+                    {submitting && <ButtonSpinner />}
+                    {submitting ? 'Submitting Enquiry...' : 'Submit Enquiry'}
                   </button>
                   <a className="btn btn-whatsapp btn-lg" href={directFormWaUrl} target="_blank" rel="noopener noreferrer">WhatsApp Direct</a>
                 </div>
               </form>
-              {submittedName && (
-                <div className="demo-banner mt-16" style={{ borderLeftColor: 'var(--success)', background: 'var(--success-bg)', color: 'var(--success)' }}>
-                  <span><strong>Enquiry Received:</strong> Thank you, {submittedName}. Your enquiry has been recorded.</span>
-                </div>
-              )}
             </div>
           </div>
 
@@ -1239,6 +1310,16 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
           </div>
         </div>
       </div>
+      <EnquirySuccessModal
+        open={successModalOpen}
+        customerName={submittedName}
+        companyName={settings.companyName}
+        onClose={() => setSuccessModalOpen(false)}
+        onBackHome={() => {
+          setSuccessModalOpen(false);
+          onGoBack('home');
+        }}
+      />
     </section>
   );
 }

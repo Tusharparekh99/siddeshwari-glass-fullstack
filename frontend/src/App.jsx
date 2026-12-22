@@ -8,7 +8,9 @@ import {
   LightboxModal,
   WhatsAppShareModal,
   PdfPrintModal,
-  WorkflowGuideModal
+  WorkflowGuideModal,
+  TopProgressBar,
+  ErrorFallbackPage
 } from './components/SharedUI';
 import {
   PublicHeader,
@@ -45,6 +47,10 @@ import {
   AdminPricingPage,
   AdminSettingsPage
 } from './components/AdminCRMAndFinance';
+
+const KNOWN_PUBLIC_ROUTES = new Set([
+  '', 'home', 'products', 'product-detail', 'projects', 'project-detail', 'about', 'contact'
+]);
 
 const ADMIN_ROUTES = new Set([
   'admin-login', 'admin-dashboard', 'admin-glass-calculator', 'admin-aluminium-calculator',
@@ -105,6 +111,8 @@ export default function App() {
   const [state, setState] = useState(getInitialEmptyState);
   const [publicLoading, setPublicLoading] = useState(true);
   const [adminLoading, setAdminLoading] = useState(Boolean(getStoredToken()));
+  const [publicError, setPublicError] = useState('');
+  const [adminError, setAdminError] = useState('');
   const [adminAuthed, setAdminAuthed] = useState(Boolean(getStoredToken()));
   const [pendingAdminNav, setPendingAdminNav] = useState(null);
 
@@ -181,6 +189,8 @@ export default function App() {
 
   // Load Public & Admin data from Spring Boot + MongoDB
   const loadBackendData = useCallback(async () => {
+    setPublicLoading(true);
+    setPublicError('');
     try {
       const pub = await api.getPublicBootstrap();
       setState((prev) => ({
@@ -192,13 +202,14 @@ export default function App() {
         projects: pub.projects || prev.projects
       }));
     } catch (err) {
-      // Backend unavailable or cold-starting; UI exits skeleton cleanly
+      setPublicError(err.message || 'Unable to reach the backend server right now.');
     } finally {
       setPublicLoading(false);
     }
 
     if (getStoredToken()) {
       setAdminLoading(true);
+      setAdminError('');
       try {
         const adm = await api.getAdminBootstrap();
         setState(adm);
@@ -207,6 +218,8 @@ export default function App() {
         if (err.status === 401) {
           setStoredToken('');
           setAdminAuthed(false);
+        } else {
+          setAdminError(err.message || 'Could not sync Admin portal data from backend.');
         }
       } finally {
         setAdminLoading(false);
@@ -383,7 +396,7 @@ export default function App() {
     );
   } else if (isAdminRoute) {
     let adminBody = null;
-    if (route === 'admin-dashboard') adminBody = <AdminDashboardOverview state={state} loading={adminLoading} onNavigate={navigate} />;
+    if (route === 'admin-dashboard') adminBody = <AdminDashboardOverview state={state} loading={adminLoading} error={adminError} onRetry={loadBackendData} onNavigate={navigate} />;
     else if (route === 'admin-glass-calculator' || route === 'glass-calculator') {
       adminBody = <GlassCalculatorView state={state} draft={glassDraft} setDraft={setGlassDraft} onGenerateQuotation={handleTransferCalcToQuote} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-aluminium-calculator' || route === 'aluminium-calculator') {
@@ -487,19 +500,31 @@ export default function App() {
   } else {
     let publicBody = null;
     if (route === 'products') {
-      publicBody = <ProductsCataloguePage state={state} loading={publicLoading} filters={catalogFilters} setFilters={setCatalogFilters} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} />;
+      publicBody = <ProductsCataloguePage state={state} loading={publicLoading} error={publicError} onRetry={loadBackendData} filters={catalogFilters} setFilters={setCatalogFilters} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} />;
     } else if (route === 'product-detail') {
-      publicBody = <ProductDetailPage key={params.id || 'default-prd'} state={state} loading={publicLoading} productId={params.id} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
+      publicBody = <ProductDetailPage key={params.id || 'default-prd'} state={state} loading={publicLoading} error={publicError} onRetry={loadBackendData} productId={params.id} onNavigate={navigate} onGoBack={goBack} onEnquireProduct={handleEnquireProduct} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
     } else if (route === 'projects') {
-      publicBody = <ProjectsGalleryPage state={state} loading={publicLoading} filters={projectFilters} setFilters={setProjectFilters} onNavigate={navigate} onGoBack={goBack} />;
+      publicBody = <ProjectsGalleryPage state={state} loading={publicLoading} error={publicError} onRetry={loadBackendData} filters={projectFilters} setFilters={setProjectFilters} onNavigate={navigate} onGoBack={goBack} />;
     } else if (route === 'project-detail') {
-      publicBody = <ProjectDetailPage key={params.id || 'default-prj'} state={state} loading={publicLoading} projectId={params.id} onNavigate={navigate} onGoBack={goBack} onContactSimilar={(name) => { setContactSubject(`Similar Work Enquiry: ${name}`); navigate('contact'); }} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
+      publicBody = <ProjectDetailPage key={params.id || 'default-prj'} state={state} loading={publicLoading} error={publicError} onRetry={loadBackendData} projectId={params.id} onNavigate={navigate} onGoBack={goBack} onContactSimilar={(name) => { setContactSubject(`Similar Work Enquiry: ${name}`); navigate('contact'); }} onOpenLightbox={(imgs, i, cap) => setLightbox({ images: imgs, startIndex: i, caption: cap })} />;
     } else if (route === 'about') {
       publicBody = <AboutPage settings={state.settings} onGoBack={goBack} />;
     } else if (route === 'contact') {
       publicBody = <ContactPage settings={state.settings} initialSubject={contactSubject} onGoBack={goBack} showToast={showToast} onEnquirySaved={(enq) => setState((prev) => ({ ...prev, enquiries: [enq, ...(prev.enquiries || [])] }))} />;
+    } else if (!KNOWN_PUBLIC_ROUTES.has(route)) {
+      publicBody = (
+        <ErrorFallbackPage
+          code="404"
+          title="Page Not Found"
+          message="The page you are looking for does not exist or may have moved."
+          actionLabel="Go to Home"
+          onAction={() => navigate('home')}
+          secondaryLabel="Explore Products"
+          onSecondary={() => navigate('products')}
+        />
+      );
     } else {
-      publicBody = <HomePage state={state} loading={publicLoading} onNavigate={navigate} onEnquireProduct={handleEnquireProduct} />;
+      publicBody = <HomePage state={state} loading={publicLoading} error={publicError} onRetry={loadBackendData} onNavigate={navigate} onEnquireProduct={handleEnquireProduct} />;
     }
 
     content = (
@@ -520,6 +545,7 @@ export default function App() {
 
   return (
     <>
+      <TopProgressBar active={publicLoading || adminLoading} />
       <OpeningCurtain visible={curtainVisible} opening={curtainOpening} />
       <div className="glass-skyline-backdrop" aria-hidden="true" />
       <div id="app-viewport-shell">{content}</div>

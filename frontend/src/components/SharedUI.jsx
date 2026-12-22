@@ -1,6 +1,80 @@
 import React, { useState, useEffect } from 'react';
 import { formatINR, formatWhatsAppDigits, getWhatsAppHref, IMG } from '../utils/calculations';
 
+export function ButtonSpinner() {
+  return <span className="btn-spinner" aria-hidden="true" />;
+}
+
+export function TopProgressBar({ active }) {
+  if (!active) return null;
+  return <div className="top-progress-bar no-print" role="progressbar" aria-label="Loading" />;
+}
+
+export function ErrorFallbackPage({
+  code = 'Error',
+  title = 'Something went wrong',
+  message = 'We could not complete your request right now. Please try again.',
+  actionLabel = 'Try Again',
+  onAction,
+  loading = false,
+  secondaryLabel,
+  onSecondary
+}) {
+  return (
+    <div className="error-fallback-wrap">
+      <div className="card error-fallback-card">
+        <div className="error-fallback-code">{code}</div>
+        <h1 className="section-title mb-12" style={{ fontSize: '1.5rem' }}>{title}</h1>
+        <p className="text-sm text-secondary mb-24">{message}</p>
+        <div className="flex-gap" style={{ justifyContent: 'center' }}>
+          {onAction && (
+            <button type="button" className="btn btn-primary" disabled={loading} onClick={onAction}>
+              {loading && <ButtonSpinner />}
+              {loading ? 'Retrying...' : actionLabel}
+            </button>
+          )}
+          {secondaryLabel && onSecondary && (
+            <button type="button" className="btn btn-outline" onClick={onSecondary}>{secondaryLabel}</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, errorMessage: error?.message || '' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <ErrorFallbackPage
+            code="APP ERROR"
+            title="Unexpected Display Error"
+            message="An unexpected interface error occurred. Reloading the page usually resolves this right away."
+            actionLabel="Reload Application"
+            onAction={() => window.location.reload()}
+            secondaryLabel="Go to Home"
+            onSecondary={() => {
+              window.location.hash = '#home';
+              window.location.reload();
+            }}
+          />
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 function useEscapeKey(active, onClose) {
   useEffect(() => {
     if (!active || !onClose) return undefined;
@@ -423,6 +497,50 @@ export function PdfPrintModal({ data, onClose }) {
           >
             Generate &amp; Print PDF
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function EnquirySuccessModal({ open, customerName, companyName, onClose, onBackHome }) {
+  useEscapeKey(open, onClose);
+  if (!open) return null;
+
+  return (
+    <div
+      className="enquiry-success-backdrop no-print"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="enquiry-success-title"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="enquiry-success-card">
+        <div className="checkmark-badge" aria-hidden="true">
+          <svg className="checkmark-svg" viewBox="0 0 36 36" fill="none">
+            <path
+              className="checkmark-path"
+              d="M8 18.5L15 25.5L28 11.5"
+              stroke="currentColor"
+              strokeWidth="3.6"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </div>
+        <div className="badge badge-success mb-12">Submitted</div>
+        <h2 id="enquiry-success-title" className="section-title mb-8" style={{ fontSize: '1.45rem' }}>
+          Enquiry Successfully Submitted
+        </h2>
+        <p className="text-sm text-secondary mb-24">
+          Thank you{customerName ? `, ${customerName}` : ''}! Your enquiry has been recorded and sent to{' '}
+          <strong>{companyName || 'Siddeshwari Glass & Aluminium Co.'}</strong>.
+        </p>
+        <div className="flex-gap" style={{ justifyContent: 'center' }}>
+          <button type="button" className="btn btn-primary" onClick={onClose}>Done</button>
+          {onBackHome && (
+            <button type="button" className="btn btn-outline" onClick={onBackHome}>Back to Home</button>
+          )}
         </div>
       </div>
     </div>

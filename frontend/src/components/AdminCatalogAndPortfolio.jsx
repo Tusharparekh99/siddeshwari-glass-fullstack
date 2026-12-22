@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { StatusBadge, SkeletonTable, EmptyTableRow } from './SharedUI';
+import { StatusBadge, SkeletonTable, EmptyTableRow, ButtonSpinner } from './SharedUI';
 import { api } from '../api/client';
 import { getProductThicknessPrice, formatINR, IMG } from '../utils/calculations';
 
@@ -269,7 +269,10 @@ export function AdminProductFormPage({ state, setState, productDraft, onDone, sh
             </div>
           </div>
           <div className="flex-gap mt-24">
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save Product'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving && <ButtonSpinner />}
+              {saving ? 'Saving Product...' : 'Save Product'}
+            </button>
             <button type="button" className="btn btn-outline" onClick={onDone}>Cancel</button>
           </div>
         </form>
@@ -621,7 +624,10 @@ export function AdminProjectFormPage({ state, setState, projectDraft, onDone, sh
           </div>
 
           <div className="flex-gap mt-24">
-            <button type="submit" className="btn btn-primary" disabled={saving}>{saving ? 'Saving...' : 'Save Project'}</button>
+            <button type="submit" className="btn btn-primary" disabled={saving}>
+              {saving && <ButtonSpinner />}
+              {saving ? 'Saving Project...' : 'Save Project'}
+            </button>
             <button type="button" className="btn btn-outline" onClick={onDone}>Cancel</button>
           </div>
         </form>
@@ -639,8 +645,10 @@ export function AdminCategoriesPage({ state, setState, showToast }) {
   const [newProjSub, setNewProjSub] = useState('');
   const [prodSubMain, setProdSubMain] = useState(Object.keys(state.productCategories || {})[0] || '');
   const [newProdSub, setNewProdSub] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const persistCategories = async (nextProdCats, nextProjCats, toastText) => {
+    setSaving(true);
     try {
       const updated = await api.updateCategories({ productCategories: nextProdCats, projectCategories: nextProjCats });
       setState((prev) => ({
@@ -651,6 +659,8 @@ export function AdminCategoriesPage({ state, setState, showToast }) {
       showToast(toastText, 'success');
     } catch (err) {
       showToast(err.message || 'Could not update categories.', 'error');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -697,14 +707,17 @@ export function AdminCategoriesPage({ state, setState, showToast }) {
         <div className="card-body">
           <form onSubmit={addProjMain} className="flex-gap mb-16">
             <input className="form-control" style={{ flex: 1 }} placeholder="New Main Category (e.g. Facade Work)" value={newProjMain} onChange={(e) => setNewProjMain(e.target.value)} required />
-            <button type="submit" className="btn btn-primary btn-sm">+ Add Main</button>
+            <button type="submit" className="btn btn-primary btn-sm" disabled={saving}>
+              {saving && <ButtonSpinner />}
+              + Add Main
+            </button>
           </form>
           <form onSubmit={addProjSub} className="flex-gap mb-20">
             <select className="form-control" style={{ flex: 1 }} value={projSubMain} onChange={(e) => setProjSubMain(e.target.value)}>
               {Object.keys(state.projectCategories || {}).map((mc) => <option key={mc}>{mc}</option>)}
             </select>
             <input className="form-control" style={{ flex: 1 }} placeholder="New Subcategory" value={newProjSub} onChange={(e) => setNewProjSub(e.target.value)} required />
-            <button type="submit" className="btn btn-accent btn-sm">+ Add Sub</button>
+            <button type="submit" className="btn btn-accent btn-sm" disabled={saving}>+ Add Sub</button>
           </form>
           {Object.entries(state.projectCategories || {}).map(([main, subs]) => (
             <div key={main} className="mb-16" style={{ padding: 12, border: '1px solid var(--silver-200)', borderRadius: 8 }}>
@@ -732,7 +745,10 @@ export function AdminCategoriesPage({ state, setState, showToast }) {
               {Object.keys(state.productCategories || {}).map((mc) => <option key={mc}>{mc}</option>)}
             </select>
             <input className="form-control" style={{ flex: 1 }} placeholder="New Product Subcategory" value={newProdSub} onChange={(e) => setNewProdSub(e.target.value)} required />
-            <button type="submit" className="btn btn-accent btn-sm">+ Add Sub</button>
+            <button type="submit" className="btn btn-accent btn-sm" disabled={saving}>
+              {saving && <ButtonSpinner />}
+              + Add Sub
+            </button>
           </form>
           {Object.entries(state.productCategories || {}).map(([main, subs]) => (
             <div key={main} className="mb-16" style={{ padding: 12, border: '1px solid var(--silver-200)', borderRadius: 8 }}>

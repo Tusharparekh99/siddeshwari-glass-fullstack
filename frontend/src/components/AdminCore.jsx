@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { LogoSVG, ThemeIconButton, StatusBadge, SkeletonDashboard, SkeletonCardGrid, EmptyTableRow } from './SharedUI';
+import {
+  LogoSVG,
+  ThemeIconButton,
+  StatusBadge,
+  SkeletonDashboard,
+  SkeletonCardGrid,
+  EmptyTableRow,
+  ButtonSpinner,
+  ErrorFallbackPage
+} from './SharedUI';
 import { api } from '../api/client';
 import {
   computeDocumentTotals,
@@ -170,6 +179,7 @@ export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess,
                 </button>
               </div>
               <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading && <ButtonSpinner />}
                 {loading ? 'Signing In...' : 'Sign In to Admin Portal'}
               </button>
             </form>
@@ -188,6 +198,7 @@ export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess,
                 />
               </div>
               <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading && <ButtonSpinner />}
                 {loading ? 'Sending OTP...' : 'Send 6-Digit Reset OTP'}
               </button>
               <button
@@ -243,6 +254,7 @@ export function AdminLoginPage({ settings, theme, onToggleTheme, onLoginSuccess,
                 />
               </div>
               <button type="submit" className="btn btn-primary btn-lg" style={{ width: '100%' }} disabled={loading}>
+                {loading && <ButtonSpinner />}
                 {loading ? 'Updating Password...' : 'Verify OTP & Reset Password'}
               </button>
               <div className="flex-between mt-12">
@@ -385,8 +397,20 @@ export function AdminShell({
 // ===========================================================================
 // SCREEN 15: ADMIN DASHBOARD OVERVIEW
 // ===========================================================================
-export function AdminDashboardOverview({ state, loading = false, onNavigate }) {
+export function AdminDashboardOverview({ state, loading = false, error = '', onRetry, onNavigate }) {
   if (loading) return <SkeletonDashboard />;
+  if (error && !(state.products || []).length && !(state.customers || []).length && !(state.quotations || []).length) {
+    return (
+      <ErrorFallbackPage
+        code="SYNC ERROR"
+        title="Could Not Load Dashboard Data"
+        message={error}
+        actionLabel="Retry Sync"
+        loading={loading}
+        onAction={onRetry}
+      />
+    );
+  }
   const invoices = state.invoices || [];
   const quotations = state.quotations || [];
   const customers = state.customers || [];
