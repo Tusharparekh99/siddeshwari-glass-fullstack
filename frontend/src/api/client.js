@@ -92,6 +92,7 @@ export const api = {
   updateCustomer: (id, cust) => request(`/api/admin/customers/${encodeURIComponent(id)}`, { method: 'PUT', body: cust, auth: true }),
   addCustomerNote: (id, text, author = 'Owner') => request(`/api/admin/customers/${encodeURIComponent(id)}/notes`, { method: 'POST', body: { text, author }, auth: true }),
   deleteCustomer: (id) => request(`/api/admin/customers/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
+  deleteEnquiry: (id) => request(`/api/admin/enquiries/${encodeURIComponent(id)}`, { method: 'DELETE', auth: true }),
 
   createQuotation: (q) => request('/api/admin/quotations', { method: 'POST', body: q, auth: true }),
   updateQuotation: (id, q) => request(`/api/admin/quotations/${encodeURIComponent(id)}`, { method: 'PUT', body: q, auth: true }),

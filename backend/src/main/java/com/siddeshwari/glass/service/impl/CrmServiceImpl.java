@@ -6,6 +6,7 @@ import com.siddeshwari.glass.exception.DuplicateResourceException;
 import com.siddeshwari.glass.exception.ResourceNotFoundException;
 import com.siddeshwari.glass.model.Customer;
 import com.siddeshwari.glass.repository.CustomerRepository;
+import com.siddeshwari.glass.repository.EnquiryRepository;
 import com.siddeshwari.glass.service.CrmService;
 import com.siddeshwari.glass.service.mapper.DtoMapper;
 import org.springframework.stereotype.Service;
@@ -18,9 +19,11 @@ import java.util.List;
 public class CrmServiceImpl implements CrmService {
 
     private final CustomerRepository customerRepo;
+    private final EnquiryRepository enquiryRepo;
 
-    public CrmServiceImpl(CustomerRepository customerRepo) {
+    public CrmServiceImpl(CustomerRepository customerRepo, EnquiryRepository enquiryRepo) {
         this.customerRepo = customerRepo;
+        this.enquiryRepo = enquiryRepo;
     }
 
     @Override
@@ -100,6 +103,11 @@ public class CrmServiceImpl implements CrmService {
     @Override
     public void deleteCustomer(String id) {
         customerRepo.deleteById(id);
+    }
+
+    @Override
+    public void deleteEnquiry(String id) {
+        enquiryRepo.deleteById(id);
     }
 
     private String normalizeDigits(String raw) {

@@ -6,6 +6,8 @@ import {
   getInvoicePaymentSummary,
   getCustomerStats,
   formatINR,
+  getWhatsAppHref,
+  getMailtoHref,
   IMG
 } from '../utils/calculations';
 
@@ -283,6 +285,7 @@ const ADMIN_NAV_ITEMS = [
   { id: 'admin-invoices', label: 'Invoices' },
   { id: 'admin-payments', label: 'Payments' },
   { id: 'admin-customers', label: 'Customer Management' },
+  { id: 'admin-enquiries', label: 'Enquiries' },
   { id: 'admin-products', label: 'Product Management' },
   { id: 'admin-projects', label: 'Project Portfolio' },
   { id: 'admin-pricing', label: 'Pricing Management' },
@@ -389,6 +392,7 @@ export function AdminDashboardOverview({ state, onNavigate }) {
   const products = state.products || [];
   const projects = state.projects || [];
   const payments = state.payments || [];
+  const enquiries = state.enquiries || [];
 
   const totalOutstanding = invoices.reduce((sum, inv) => sum + getInvoicePaymentSummary(payments, inv).balance, 0);
   const completedProjects = projects.filter((p) => p.status === 'Completed').length;
@@ -420,7 +424,11 @@ export function AdminDashboardOverview({ state, onNavigate }) {
         <div className="stat-card"><div className="stat-label">Registered Customers</div><div className="stat-value tabular-nums">{customers.length}</div></div>
         <div className="stat-card"><div className="stat-label">Completed Projects</div><div className="stat-value tabular-nums" style={{ color: 'var(--success)' }}>{completedProjects}</div></div>
         <div className="stat-card"><div className="stat-label">Pending Projects</div><div className="stat-value tabular-nums" style={{ color: 'var(--warning)' }}>{pendingProjects}</div></div>
-        <div className="stat-card" style={{ gridColumn: 'span 2' }}>
+        <div className="stat-card" style={{ cursor: 'pointer' }} onClick={() => onNavigate('admin-enquiries')}>
+          <div className="stat-label">Website Enquiries</div>
+          <div className="stat-value tabular-nums" style={{ color: 'var(--blue-500)' }}>{enquiries.length}</div>
+        </div>
+        <div className="stat-card">
           <div className="stat-label">Total Outstanding Payments</div>
           <div className="stat-value tabular-nums" style={{ color: 'var(--danger)' }}>{formatINR(totalOutstanding)}</div>
         </div>
@@ -680,6 +688,135 @@ export function AdminGuidePage({ onNavigate, onOpenWorkflowModal }) {
           <img src={IMG.workflowGuide} alt="Workflow Flowchart" style={{ borderRadius: 10, border: '1px solid var(--silver-200)', width: '100%' }} />
         </div>
       </div>
+    </>
+  );
+}
+
+// ===========================================================================
+// ADMIN WEBSITE ENQUIRIES INBOX
+// ===========================================================================
+export function AdminEnquiriesPage({ state, setState, onNavigate, showToast }) {
+  const [search, setSearch] = useState('');
+  const enquiries = state.enquiries || [];
+  const customers = state.customers || [];
+
+  const filtered = enquiries.filter((e) => {
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return `${e.id} ${e.name} ${e.mobile} ${e.email || ''} ${e.subject || ''} ${e.message || ''}`.toLowerCase().includes(q);
+  });
+
+  const handleSaveAsCustomer = async (enq) => {
+    const cleanMob = String(enq.mobile || '').replace(/\D/g, '');
+    const existing = customers.find((c) => String(c.mobile || '').replace(/\D/g, '') === cleanMob);
+    if (existing) {
+      showToast(`${existing.name} (${existing.id}) is already registered. Opening profile.`, 'info');
+      onNavigate('admin-customer', { id: existing.id });
+      return;
+    }
+    try {
+      const saved = await api.createCustomer({
+        name: enq.name,
+        mobile: enq.mobile,
+        whatsapp: enq.mobile,
+        email: enq.email || '',
+        address: '',
+        city: 'Ahmedabad',
+        state: 'Gujarat',
+        pincode: '',
+        type: 'Residential Customer',
+        registrationDate: new Date().toISOString().slice(0, 10),
+        status: 'Active',
+        notes: [{
+          id: 'N-' + Date.now(),
+          date: enq.date || new Date().toISOString().slice(0, 10),
+          author: 'Website Enquiry',
+          text: `${enq.subject ? enq.subject + ': ' : ''}${enq.message || ''}`
+        }]
+      });
+      setState((prev) => ({ ...prev, customers: [saved, ...(prev.customers || [])] }));
+      showToast(`Registered ${saved.name} (${saved.id}) in CRM!`, 'success');
+      onNavigate('admin-customer', { id: saved.id });
+    } catch (err) {
+      showToast(err.message || 'Could not register customer from enquiry.', 'error');
+    }
+  };
+
+  const handleDelete = async (id) => {
+    try {
+      await api.deleteEnquiry(id);
+      setState((prev) => ({ ...prev, enquiries: (prev.enquiries || []).filter((e) => e.id !== id) }));
+      showToast('Enquiry removed.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not delete enquiry.', 'error');
+    }
+  };
+
+  return (
+    <>
+      <div className="flex-between mb-16">
+        <div className="flex-gap">
+          <input
+            className="form-control"
+            style={{ width: 290 }}
+            placeholder="Search enquiry name, mobile, subject..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {search && <button className="btn btn-outline btn-sm" onClick={() => setSearch('')}>Reset</button>}
+        </div>
+        <span className="badge badge-navy">{filtered.length} Enquiry(ies)</span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="card">
+          <div className="card-body" style={{ textAlign: 'center', padding: 40 }}>
+            <div className="fw-700 mb-8">No Website Enquiries Yet</div>
+            <p className="text-sm text-muted">Submissions from the Contact Us form are stored in MongoDB and listed here for quick WhatsApp, Email, and CRM follow-up.</p>
+          </div>
+        </div>
+      ) : (
+        <div className="grid-2" style={{ gap: 16 }}>
+          {filtered.map((enq) => {
+            const replyWa = getWhatsAppHref(
+              enq.mobile,
+              `Hello ${enq.name}, thank you for your enquiry${enq.subject ? ` regarding "${enq.subject}"` : ''} with ${state.settings?.companyName || 'Siddeshwari Glass & Aluminium Co.'}. How can we assist you further?`,
+              ''
+            );
+            const replyMail = enq.email
+              ? getMailtoHref(enq.email, `Re: ${enq.subject || 'Your Glass & Aluminium Enquiry'}`, `Hello ${enq.name},\n\nThank you for reaching out regarding "${enq.subject || 'your project'}".\n\nRegards,\n${state.settings?.companyName || 'Siddeshwari Glass & Aluminium Co.'}`)
+              : '';
+            return (
+              <div key={enq.id} className="card">
+                <div className="card-header">
+                  <div>
+                    <div className="fw-700">{enq.name}</div>
+                    <div className="text-xs text-muted">{enq.id} &bull; {enq.date}</div>
+                  </div>
+                  <span className="badge badge-silver">{enq.mobile}</span>
+                </div>
+                <div className="card-body">
+                  <div className="text-sm fw-700 mb-8">{enq.subject || 'General Enquiry'}</div>
+                  <p className="text-sm text-secondary mb-12" style={{ whiteSpace: 'pre-wrap' }}>{enq.message}</p>
+                  {enq.email && <div className="text-xs text-muted mb-16">Email: <strong>{enq.email}</strong></div>}
+                  <div className="flex-gap">
+                    {enq.mobile && (
+                      <a className="btn btn-whatsapp btn-sm" href={replyWa} target="_blank" rel="noopener noreferrer">
+                        Reply on WhatsApp
+                      </a>
+                    )}
+                    {replyMail && (
+                      <a className="btn btn-outline btn-sm" href={replyMail}>Reply Email</a>
+                    )}
+                    <button className="btn btn-primary btn-sm" onClick={() => handleSaveAsCustomer(enq)}>+ Save as Customer</button>
+                    <button className="btn btn-danger btn-sm" onClick={() => handleDelete(enq.id)}>Delete</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>
   );
 }

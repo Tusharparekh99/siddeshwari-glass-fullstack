@@ -27,7 +27,7 @@ import {
   CombinedQuotationGenerator,
   InvoicePreviewPage
 } from './components/QuotationInvoiceModule';
-import { AdminLoginPage, AdminShell, AdminDashboardOverview, AdminGuidePage } from './components/AdminCore';
+import { AdminLoginPage, AdminShell, AdminDashboardOverview, AdminGuidePage, AdminEnquiriesPage } from './components/AdminCore';
 import {
   AdminProductsPage,
   AdminProductFormPage,
@@ -49,7 +49,7 @@ import {
 const ADMIN_ROUTES = new Set([
   'admin-login', 'admin-dashboard', 'admin-glass-calculator', 'admin-aluminium-calculator',
   'admin-quotation-edit', 'admin-quotations', 'admin-invoices', 'admin-payments',
-  'admin-customers', 'admin-customer', 'admin-customer-new', 'admin-products',
+  'admin-customers', 'admin-customer', 'admin-customer-new', 'admin-enquiries', 'admin-products',
   'admin-product-form', 'admin-projects', 'admin-project-form', 'admin-categories',
   'admin-pricing', 'admin-settings', 'admin-guide', 'invoice-preview',
   'glass-calculator', 'aluminium-calculator', 'quotation-generator'
@@ -66,6 +66,7 @@ const ROUTE_TITLES = {
   'admin-customers': 'Customer Management & CRM',
   'admin-customer': 'Customer Profile & History',
   'admin-customer-new': 'Customer Registration Form',
+  'admin-enquiries': 'Website Enquiries Inbox',
   'admin-products': 'Product Management',
   'admin-product-form': 'Product Details Form',
   'admin-projects': 'Project Portfolio Management',
@@ -411,6 +412,8 @@ export default function App() {
           showToast={showToast}
         />
       );
+    } else if (route === 'admin-enquiries') {
+      adminBody = <AdminEnquiriesPage state={state} setState={setState} onNavigate={navigate} showToast={showToast} />;
     } else if (route === 'admin-quotations') {
       adminBody = <AdminQuotationsPage state={state} setState={setState} onLoadQuotation={handleLoadQuotationIntoDraft} onConvertQuotation={handleConvertQuotationById} onNavigate={navigate} onOpenWhatsApp={setWhatsAppData} onOpenPdf={setPdfData} showToast={showToast} />;
     } else if (route === 'admin-invoices') {

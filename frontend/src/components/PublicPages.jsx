@@ -1073,6 +1073,17 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
   const waUrl = getWhatsAppHref(settings.whatsapp, 'Hello, I would like to discuss a Glass & Aluminium requirement.');
   const mailUrl = getMailtoHref(settings.email, 'Project Enquiry — Siddeshwari Glass & Aluminium Co.');
 
+  const formMessageParts = [];
+  if (name.trim()) formMessageParts.push(`Name: ${name.trim()}`);
+  if (mobile.trim()) formMessageParts.push(`Mobile: ${mobile.trim()}`);
+  if (email.trim()) formMessageParts.push(`Email: ${email.trim()}`);
+  if (subject.trim()) formMessageParts.push(`Subject: ${subject.trim()}`);
+  if (message.trim()) formMessageParts.push(`Message: ${message.trim()}`);
+  const directFormWaText = formMessageParts.length > 0
+    ? `Hello, New Website Enquiry:\n\n${formMessageParts.join('\n')}`
+    : 'Hello, I would like to discuss a Glass & Aluminium requirement.';
+  const directFormWaUrl = getWhatsAppHref(settings.whatsapp, directFormWaText);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -1138,7 +1149,7 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
                   <button type="submit" className="btn btn-primary btn-lg" disabled={submitting}>
                     {submitting ? 'Submitting...' : 'Submit Enquiry'}
                   </button>
-                  <a className="btn btn-whatsapp btn-lg" href={waUrl} target="_blank" rel="noopener noreferrer">WhatsApp Direct</a>
+                  <a className="btn btn-whatsapp btn-lg" href={directFormWaUrl} target="_blank" rel="noopener noreferrer">WhatsApp Direct</a>
                 </div>
               </form>
               {submittedName && (

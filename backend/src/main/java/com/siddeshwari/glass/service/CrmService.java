@@ -10,4 +10,5 @@ public interface CrmService {
     CustomerDto updateCustomer(String id, CustomerDto request);
     CustomerDto addCustomerNote(String customerId, String text, String author);
     void deleteCustomer(String id);
+    void deleteEnquiry(String id);
 }
