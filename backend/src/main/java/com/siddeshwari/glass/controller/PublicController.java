@@ -10,7 +10,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.Map;
 
 @RestController
-@RequestMapping("/api")
 public class PublicController {
 
     private final PublicPortalService publicPortalService;
@@ -19,17 +18,22 @@ public class PublicController {
         this.publicPortalService = publicPortalService;
     }
 
-    @GetMapping("/health")
+    @GetMapping("/")
+    public Map<String, Object> root() {
+        return Map.of("status", "ok", "service", "siddeshwari-glass-backend");
+    }
+
+    @GetMapping("/api/health")
     public Map<String, Object> health() {
         return Map.of("status", "ok", "service", "siddeshwari-glass-backend");
     }
 
-    @GetMapping("/public/bootstrap")
+    @GetMapping("/api/public/bootstrap")
     public ResponseEntity<BootstrapResponseDto> getPublicBootstrap() {
         return ResponseEntity.ok(publicPortalService.getPublicBootstrap());
     }
 
-    @PostMapping("/public/enquiries")
+    @PostMapping("/api/public/enquiries")
     public ResponseEntity<EnquiryDto> submitEnquiry(@Valid @RequestBody EnquiryDto request) {
         return ResponseEntity.ok(publicPortalService.submitEnquiry(request));
     }
