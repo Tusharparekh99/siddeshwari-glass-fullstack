@@ -166,8 +166,12 @@ export default function App() {
     try { localStorage.setItem('siddeshwari_theme', theme); } catch (e) {}
   }, [theme]);
 
-  // Opening glass curtain animation once on launch
+  // Opening glass curtain animation once on launch & ensure page opens cleanly at top
   useEffect(() => {
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    window.scrollTo(0, 0);
     const t1 = setTimeout(() => setCurtainOpening(true), 800);
     const t2 = setTimeout(() => setCurtainVisible(false), 1750);
     return () => { clearTimeout(t1); clearTimeout(t2); };

@@ -416,6 +416,7 @@ body.admin-mode .glass-skyline-backdrop {
 
 /* Public Website Page-Load Animations (Every Public Page) */
 .public-page-enter {
+  display: flow-root;
   animation: publicPageIn 0.52s var(--ease-spring) both;
 }
 
