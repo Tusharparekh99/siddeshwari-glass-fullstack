@@ -14,6 +14,7 @@ import com.siddeshwari.glass.service.mapper.DtoMapper;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.concurrent.CompletableFuture;
 
 @Service
 public class PublicPortalServiceImpl implements PublicPortalService {
@@ -64,7 +65,7 @@ public class PublicPortalServiceImpl implements PublicPortalService {
         e.setDate(LocalDate.now().toString());
         Enquiry saved = enquiryRepo.save(e);
         CompanySettings settings = settingsRepo.findById("DEFAULT").orElse(null);
-        emailService.sendEnquiryNotification(settings, saved);
+        CompletableFuture.runAsync(() -> emailService.sendEnquiryNotification(settings, saved));
         return DtoMapper.toEnquiryDto(saved);
     }
 }

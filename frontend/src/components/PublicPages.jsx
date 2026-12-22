@@ -1117,17 +1117,26 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
     };
 
     try {
-      const [dbRes, emailRes] = await Promise.allSettled([
-        api.submitEnquiry(trimmed),
+      const dbPromise = api.submitEnquiry(trimmed)
+        .then((saved) => {
+          if (onEnquirySaved && saved) onEnquirySaved(saved);
+          return { ok: true, saved };
+        })
+        .catch((err) => ({ ok: false, err }));
+
+      const emailRes = await Promise.allSettled([
         emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, templateParams, { publicKey: EMAILJS_PUBLIC_KEY })
+      ]).then((r) => r[0]);
+
+      // Give MongoDB up to 1.5s to confirm immediately, without blocking the UI during a Render cold start
+      const dbQuick = await Promise.race([
+        dbPromise,
+        new Promise((resolve) => setTimeout(() => resolve({ pending: true }), 1500))
       ]);
 
-      if (dbRes.status === 'fulfilled' && onEnquirySaved) {
-        onEnquirySaved(dbRes.value);
-      }
-
-      if (emailRes.status === 'rejected' && dbRes.status === 'rejected') {
-        throw emailRes.reason || dbRes.reason || new Error('Could not send enquiry right now.');
+      const finalDb = (emailRes.status === 'rejected' && dbQuick.pending) ? await dbPromise : dbQuick;
+      if (emailRes.status === 'rejected' && !finalDb.ok) {
+        throw emailRes.reason || finalDb.err || new Error('Could not send enquiry right now.');
       }
 
       setSubmittedName(trimmed.name);
@@ -1138,9 +1147,9 @@ export function ContactPage({ settings, initialSubject, onGoBack, showToast, onE
       setMessage('');
 
       if (emailRes.status === 'fulfilled') {
-        showToast('Enquiry email sent & recorded successfully!', 'success');
+        showToast('Enquiry sent successfully!', 'success');
       } else {
-        showToast('Enquiry saved to portal (EmailJS delivery failed — check EmailJS template).', 'info');
+        showToast('Enquiry recorded in Admin Portal!', 'success');
       }
     } catch (err) {
       showToast(err.message || 'Could not send enquiry right now.', 'error');
