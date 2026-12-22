@@ -530,8 +530,8 @@ html[data-theme="dark"] .enquiry-success-backdrop {
 }
 
 .check-burst-stage {
-  width: 156px;
-  height: 156px;
+  width: clamp(172px, 28vw, 204px);
+  height: clamp(172px, 28vw, 204px);
   display: flex;
   align-items: center;
   justify-content: center;
