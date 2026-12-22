@@ -197,11 +197,19 @@ export function EmptyTableRow({ colSpan, title, message, actionLabel, onAction }
   );
 }
 
-export function LogoSVG({ light = false }) {
+export function LogoSVG({ light = false, size = 34 }) {
   const stroke = light ? '#FFFFFF' : '#0F2744';
   const accent = light ? '#60A5FA' : '#1D5B9B';
   return (
-    <svg className="brand-logo-svg" width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    <svg
+      className="brand-logo-svg"
+      width={size}
+      height={size}
+      style={size !== 34 ? { width: size, height: size } : undefined}
+      viewBox="0 0 36 36"
+      fill="none"
+      aria-hidden="true"
+    >
       <rect
         x="3" y="4" width="20" height="28" rx="2"
         className={light ? undefined : 'logo-svg-stroke'}
@@ -276,11 +284,7 @@ export function OpeningCurtain({ visible, opening }) {
       </div>
       <div className="curtain-center-mark">
         <div className="curtain-logo-ring">
-          <svg width="42" height="42" viewBox="0 0 36 36" fill="none">
-            <rect x="3" y="4" width="20" height="28" rx="2" stroke="#FFFFFF" strokeWidth="2.2" />
-            <path d="M13 4V32" stroke="#60A5FA" strokeWidth="2" />
-            <path d="M23 11H32V32H17" stroke="#FFFFFF" strokeWidth="2.2" strokeLinejoin="round" />
-          </svg>
+          <LogoSVG light size={42} />
         </div>
         <div className="curtain-brand-name">SIDDESHWARI GLASS &amp; ALUMINIUM</div>
         <div className="curtain-brand-sub">PRECISION ARCHITECTURAL SYSTEMS</div>
