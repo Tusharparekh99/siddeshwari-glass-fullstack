@@ -852,7 +852,6 @@ export function AdminInvoicesPage({ state, loading = false, onNavigate, onOpenWh
 // SCREEN 30: PAYMENT MANAGEMENT
 // ===========================================================================
 export function AdminPaymentsPage({ state, loading = false, setState, showToast }) {
-  if (loading) return <SkeletonTable rows={5} cols={6} />;
   const invoices = state.invoices || [];
   const customers = state.customers || [];
   const [customerId, setCustomerId] = useState(customers[0]?.id || '');
@@ -863,6 +862,8 @@ export function AdminPaymentsPage({ state, loading = false, setState, showToast 
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [reference, setReference] = useState('');
   const [saving, setSaving] = useState(false);
+
+  if (loading) return <SkeletonTable rows={5} cols={6} />;
 
   const handleCustomerChange = (val) => {
     setCustomerId(val);

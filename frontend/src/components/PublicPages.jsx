@@ -179,10 +179,11 @@ export function PublicFooter({ settings, onNavigate, onFilterProductsFromFooter 
 
 function ProductCard({ product, onNavigate, onEnquire }) {
   const rate = getProductThicknessPrice(product, product.defaultThickness);
+  const desc = product.description || '';
   return (
     <div className="card card-hover">
       <div className="card-img-wrap">
-        <img src={product.image} alt={product.name} className="product-card-img" />
+        <img src={product.image || IMG.glassProducts} alt={product.name} className="product-card-img" />
       </div>
       <div className="card-body">
         <div className="flex-between mb-8">
@@ -191,7 +192,7 @@ function ProductCard({ product, onNavigate, onEnquire }) {
         </div>
         <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 6 }}>{product.name}</h3>
         <p className="text-sm text-secondary" style={{ minHeight: 42 }}>
-          {product.description.slice(0, 95)}{product.description.length > 95 ? '...' : ''}
+          {desc.slice(0, 95)}{desc.length > 95 ? '...' : ''}
         </p>
         <div className="text-xs text-muted mt-12">
           <strong>Available:</strong> {(product.thicknesses || []).map((t) => t.label).join(', ')}
@@ -217,6 +218,7 @@ function ProductCard({ product, onNavigate, onEnquire }) {
 function ProjectCard({ project, onNavigate }) {
   const imgs = project.images || [];
   const mainImg = imgs[project.primaryImageIndex || 0] || imgs[0] || IMG.projOffice;
+  const desc = project.description || '';
   return (
     <div className="card card-hover">
       <div className="card-img-wrap">
@@ -230,7 +232,7 @@ function ProjectCard({ project, onNavigate }) {
         <div className="text-xs text-muted mb-8">{project.subcategory}</div>
         <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: 6 }}>{project.name}</h3>
         <p className="text-sm text-secondary mb-16">
-          {project.description.slice(0, 105)}{project.description.length > 105 ? '...' : ''}
+          {desc.slice(0, 105)}{desc.length > 105 ? '...' : ''}
         </p>
         <div className="flex-between">
           <span className="text-xs text-muted">{project.location || 'Completed Site'}</span>
